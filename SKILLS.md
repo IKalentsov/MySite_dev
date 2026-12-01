@@ -1,6 +1,6 @@
 # SKILLS.md
 
-Файл сгенерирован процедурой развёртывания харнесса и вручную не редактируется: повторный прогон перезаписывает его целиком. Дата — 2026-12-02. Источники: `mattpocock/skills` v1.3.2 (`d1478fcb140d`) — 27 навыков; `jakubkrehel/skills` (`672ae44ace6a`) — 11; `vercel-labs/agent-skills` (`5a37a6329fba`) — 5; `dotnet/skills` (`9eaf7c5a06c2`) — 4; `architecture-drift-check` написан в проекте. Всего **48** — **28 с автоматическим вызовом** и **20 только вручную**.
+Файл сгенерирован процедурой развёртывания харнесса и вручную не редактируется: повторный прогон перезаписывает его целиком. Дата — 2026-12-02. Всего **48 навыков** — **28 с автоматическим вызовом** и **20 только вручную**; откуда пришёл каждый, сказано в конце файла.
 
 Каталог один — `.dsh/skills`, навыки лежат плоско, на один уровень. Сверх этого DSH поставляет шесть собственных навыков (`dsh-doc`, `office`, `office-docx`, `office-pptx`, `office-xlsx`, `diagnose-windows-sandbox-acl`): они принадлежат харнессу, а не проекту, и в таблицы ниже не входят.
 
@@ -65,3 +65,15 @@
 | `variant` | Собирает несколько вариантов компонента и помогает выбрать один |
 | `wait-what` | «Стоп, последнее сообщение не дошло» — переобъясняет сказанное заново |
 | `wayfinder` | Планирует объём работы больше одной сессии как карту решенческих тикетов и закрывает их по одному |
+
+## Откуда пришли
+
+| Источник | Коммит | Навыки |
+|---|---|---|
+| `mattpocock/skills`, релиз v1.3.2 | `d1478fcb140d` | весь релизный набор — 27 |
+| `jakubkrehel/skills` | `672ae44ace6a` | 11: `better-accessibility`, `better-colors`, `better-interface`, `better-layout`, `better-typography`, `better-ui`, `better-writing`, `break`, `explain-interface`, `interface-review`, `variant` |
+| `vercel-labs/agent-skills` | `5a37a6329fba` | 5: `composition-patterns`, `react-best-practices`, `react-view-transitions`, `web-design-guidelines`, `writing-guidelines` |
+| `dotnet/skills` | `9eaf7c5a06c2` | 4: `analyzing-dotnet-performance`, `create-datadriven-aspnetcore`, `dotnet-webapi`, `optimizing-ef-core-queries` |
+| написан в проекте | — | `architecture-drift-check` |
+
+Три навыка лежат в каталогах без префикса `vercel-`, потому что так называет папки upstream: `composition-patterns`, `react-best-practices`, `react-view-transitions`. В каталоге модели и в таблицах выше они видны под именами из frontmatter.
