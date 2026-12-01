@@ -36,6 +36,10 @@ to a harness base this project no longer has, it is restated rather than quoted.
   `/setup-matt-pocock-skills`"). A project may still reach one by pointer, as the bullet above
   says — but that is this base's DSH-specific deviation, not something a skill may do.
 
+The per-repo configuration the setup skill wrote — where issues live, the triage label strings,
+where the domain docs are — lives in `docs/agents/`. Skills that need it read those files; the
+`## Agent skills` block in `AGENTS.md` is the pointer, not a copy.
+
 DSH reads exactly one level (`skills/<name>/SKILL.md`) and loads a skill in two steps: the
 `description` (with `whenToUse` when the skill has one) enters the session catalog, and only the
 skill a task actually needs is read in full.
@@ -107,6 +111,6 @@ literals.
   переписыванием ветки.
 - Чужие ветки не трогать. Коммить только файлы своей задачи; чужие незакоммиченные изменения не
   добавлять.
-- Каталог `.scratch/` тебе не принадлежит. Единственное исключение — в конце ты дописываешь
-  `## Answer` и `Status: resolved` в файл **своей** задачи. `map.md` не редактируй: строку в
-  «Decisions so far» дописывает планер.
+- Каталог `.scratch/` тебе не принадлежит. Исключение — файл **своей** задачи: в начале работы
+  ставишь в шапке `Status: claimed`, в конце дописываешь `## Answer` и ставишь `Status: resolved`.
+  Больше ничего. `map.md` не редактируй: строку в «Decisions so far» дописывает планер.

@@ -106,3 +106,18 @@ date: 2026-12-02
 Read `docs/standards/facts.md` for a real path, version, stack, environment limit, decision or open
 question about this project.
 <!-- harness-init:standards-facts:end -->
+
+## Agent skills
+
+### Issue tracker
+
+Issues are markdown files under `.scratch/<effort>/issues/` in this repo. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Triage roles are the five canonical strings, written to the `Status:` line. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
