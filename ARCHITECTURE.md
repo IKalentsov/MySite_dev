@@ -250,7 +250,7 @@ generated-client diff, lint, typecheck, build, `test` and `test:e2e`.
 ## Known problems
 
 Live findings about the system. A resolved finding leaves the list rather than being marked closed.
-Product and process questions are not here; they live in `.dsh/AGENTS.md`.
+Product and process questions are not here; they live in `docs/standards/facts.md` (§ Open questions).
 
 - **A page can be shorter than `pageSize`.** A project with no text in the requested locale and
   none in the default one is dropped after the page has been read, so the page size and `hasMore`

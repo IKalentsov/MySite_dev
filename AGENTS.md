@@ -1,9 +1,9 @@
----
-name: karpathy-guidelines
-description: Behavioral guidelines to reduce common LLM coding mistakes. Use when writing, reviewing, or refactoring code to avoid overcomplication, make surgical changes, surface assumptions, and define verifiable success criteria.
-license: MIT
----
+# Agent instructions
 
+<!-- harness-init:begin
+source: multica-ai/andrej-karpathy-skills@2c606141936f
+date: 2026-12-02
+-->
 # Karpathy Guidelines
 
 Behavioral guidelines to reduce common LLM coding mistakes, derived from [Andrej Karpathy's observations](https://x.com/karpathy/status/2015883857489522876) on LLM coding pitfalls.
@@ -65,3 +65,44 @@ For multi-step tasks, state a brief plan:
 ```
 
 Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
+<!-- harness-init:end -->
+
+<!-- harness-init:standards-process:begin
+source: docs/standards/process.md
+date: 2026-12-02
+-->
+## Process
+
+Read `docs/standards/process.md` before starting any task. What wins when documents disagree, how
+skills are reached, the git protocol, the environment.
+<!-- harness-init:standards-process:end -->
+
+<!-- harness-init:standards-code:begin
+source: CODING_STANDARDS.md
+date: 2026-12-02
+-->
+## Code standards
+
+Read `CODING_STANDARDS.md` before changing code — `## Backend` for anything under `backend/`,
+`## Frontend` for anything under `frontend/`. Work that changes no code does not need it.
+<!-- harness-init:standards-code:end -->
+
+<!-- harness-init:standards-commands:begin
+source: WORKFLOW.md
+date: 2026-12-02
+-->
+## Commands
+
+Read the section of `WORKFLOW.md` that matches the command you are about to run, and
+`## Definition of done` before you claim the work is finished.
+<!-- harness-init:standards-commands:end -->
+
+<!-- harness-init:standards-facts:begin
+source: docs/standards/facts.md
+date: 2026-12-02
+-->
+## Project facts
+
+Read `docs/standards/facts.md` for a real path, version, stack, environment limit, decision or open
+question about this project.
+<!-- harness-init:standards-facts:end -->

@@ -277,7 +277,8 @@ only needs a non-empty connection string.
 4. No analyser is silenced to make the build pass. The finding is fixed, or the user decides on
    the suppression and it is recorded in the registry below.
 5. Documentation reflects the change: `ARCHITECTURE.md` when the structure, a contract or the
-   stack moved; `.dsh/AGENTS.md` when a project fact changed.
+   stack moved; `CODING_STANDARDS.md` when a code rule changed; `docs/standards/process.md` or
+   `docs/standards/facts.md` when a process rule or a project fact changed.
 6. For frontend work, `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm test` and — with the local
    stack up — `pnpm test:e2e` from `frontend/` pass with no errors and no warnings, and the four
    mandatory screen states are implemented where a screen reads data.
@@ -307,6 +308,7 @@ A departure without an entry here is not a decision. The executor's copy of this
 | Date | Requirement that does not apply | Reason | Scope | Condition for coming back |
 |---|---|---|---|---|
 | 2026-10-07 | `dotnet format --verify-no-changes` is not available | The command opens the workspace through MSBuild and needs restore, which the agent sandbox does not run | Every task that would check style | Does not come back: style is checked by the build (`EnforceCodeStyleInBuild=true`) |
+| 2026-12-02 | The expanded guides of `composition-patterns`, `react-best-practices` and `react-view-transitions` ship upstream as `AGENTS.md` | DSH loads any `AGENTS.md` inside a skill directory as directory instructions, so 196 KB of guide would enter every session that touches those folders. The file is renamed `GUIDE.md` and the one-line reference in each `SKILL.md` follows it | Those three verbs only; no other skill ships such a file | A DSH release that stops reading `AGENTS.md` inside a skill directory, or an upstream that names the guide something else |
 
 Resolved departures were removed; their history stays in git. The empty-test row was closed by
 ticket 06, the frontend-gates row by ticket 14, and the inaccessible `git fetch` row by the working

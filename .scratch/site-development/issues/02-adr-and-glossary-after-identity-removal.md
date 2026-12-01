@@ -38,13 +38,13 @@ ADR-0003 не переписываются — их текст остаётся 
 **5. `CONTEXT.md`:** в термине «Админка» убрать «It is the reason authentication exists in this
 codebase at all» — авторизации в коде нет. Правка минимальная: определение панели остаётся.
 
-**6. `.dsh/AGENTS.md` — правит планер, не исполнитель.** Файл задаёт правила для всех агентов, и его
+**6. `CODING_STANDARDS.md` — правит планер, не исполнитель.** Файл задаёт правила для всех агентов, и его
 правки в задачу исполнителя не входят: строка `Backend stack` (убрать `JWT bearer + BCrypt`) и два
 пункта в § Open questions → «Later» про users/JWT-код и про JWT-секрет в `launchSettings.json`.
 **Исполнитель этот файл не трогает вовсе.**
 
 **7. `frontend/README.md`:** говорит, что стек не решён, и приводит Vite — при том что ADR-0004 и
-`.dsh/AGENTS.md` выбрали Next.js App Router, FSD и pnpm-монорепу. Привести в соответствие и
+`CODING_STANDARDS.md` выбрали Next.js App Router, FSD и pnpm-монорепу. Привести в соответствие и
 сослаться на ADR.
 
 **Критерий готовности:** `git grep` по `JwtProvider`, `PasswordHasher`, `UsersService`,
@@ -114,7 +114,7 @@ this codebase at all»; добавлена ссылка на ADR-0006.
 
 - **`docs/adr/0001-single-infrastructure-project.md`** и **`docs/adr/0003-public-site-first-phase.md`** —
   основной текст оставлен как история; добавлена только одна строка устаревания в начало.
-- **`.dsh/AGENTS.md`** (§ Project facts, § Open questions) — правит планер, не исполнитель.
+- **`docs/standards/facts.md`** (§ Project facts, § Open questions) — правит планер, не исполнитель.
 - **`.scratch/`** — каталог задач и промптов принадлежит планеру.
 
 ### Расхождения документ ↔ код, не вошедшие в задачу
@@ -143,13 +143,13 @@ DI-расширения, `UseSnakeCaseNamingConvention()`, плейсхолде�
 1. `ARCHITECTURE.md` § Current shape of the code называл два response DTO, тогда как в
    `MySite.Contracts/Content/` их три (`OwnerProfileResponse`, `ProjectResponse`,
    `ProjectListResponse`).
-2. `.dsh/AGENTS.md` § Project facts в строке `First phase` ссылался на ADR-0003 как на живое
+2. `docs/standards/facts.md` § Project facts в строке `First phase` ссылался на ADR-0003 как на живое
    основание, хотя этот же тикет пометил ADR-0003 отменённым.
 
 Оба исправлены в том же заходе, коммит `b0cd124` (ветка `docs/02-documents-truth-up`) — путь `fix`
 по дисциплине ревью, `.dsh/AGENT-TASKS.md` § 12. Отдельного тикета-доработки не требуется.
 
-**Не вошло и не должно:** пункт 6 задания (правки в `.dsh/AGENTS.md`, § Project facts и
+**Не вошло и не должно:** пункт 6 задания (правки в `docs/standards/facts.md`, § Project facts и
 § Open questions) — правит планер; строка про JWT/BCrypt и два пункта про users/JWT в § Later
 отсутствовали на момент проверки, то есть на момент написания задания уже были убраны.
 

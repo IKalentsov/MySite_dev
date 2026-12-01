@@ -20,10 +20,10 @@ The base's frontend principles were written for an SPA, so they split in two. Th
 half — the four mandatory screen states, WCAG 2.2 AA, the import direction between layers, the
 quality gates, the test levels — keeps its force. The half that named Vite, React Router, a pnpm
 `apps/` monorepo, nuqs and Zustand has been rewritten for the App Router and FSD in
-`.dsh/AGENTS.md`.
+`CODING_STANDARDS.md`.
 
 One thing the base never decided is still open, and it is marked as an open question in
-`.dsh/AGENTS.md` rather than guessed:
+`CODING_STANDARDS.md` rather than guessed:
 
 - **Data fetching.** "A query library only" was a rule about a browser-only application. Server
   Components make server-side fetching, a query library and a mix all defensible, and the choice
