@@ -25,11 +25,6 @@ survive.
 | Physical layout | `backend/src/MySite.{Domain,Application,Contracts,Infrastructure.Postgres,Web}`, `backend/tests/MySite.{UnitTests,IntegrationTests,ArchitectureTests}`, solution `backend/MySite.slnx`; `frontend/` is a pnpm monorepo: `apps/web` and `packages/{ui,api-client,shared,eslint-config,tsconfig}` |
 | Package set and versions | Backend: `backend/Directory.Packages.props`, no `.csproj` carries a `Version`; frontend: the `catalog:` in `frontend/pnpm-workspace.yaml`, every `package.json` uses `"catalog:"` |
 | Database | PostgreSQL in Docker via `backend/docker-compose.yml`, published on `localhost:5433`; credentials in the untracked `backend/.env`; the schema is one generated migration |
-| Commands | `WORKFLOW.md` |
-| Architecture | `ARCHITECTURE.md` |
-| Vocabulary | `GLOSSARY.md` |
-| Decisions | `docs/adr/` |
-| Research | `docs/research/` |
 | First phase | Public site: every page open, no sign-in. Authentication is deferred to the administration panel and will be written from scratch ([ADR-0006](docs/adr/0006-identity-stack-removed.md); [ADR-0003](docs/adr/0003-public-site-first-phase.md) is superseded) |
 | Planned | The frontend test runner (ticket 20), the administration panel and the visual design |
 | Environment | .NET SDK 10.0.401; Node 24.18.0; pnpm 12.9.1; Docker 29.7.2 with Compose v5.3.1 |

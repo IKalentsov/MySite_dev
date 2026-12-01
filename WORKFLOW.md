@@ -12,7 +12,9 @@ dotnet build MySite.slnx
 ```
 
 Inside an agent sandbox add `-m:1`: a multi-process build opens named pipes, which the sandbox
-blocks.
+blocks. Without network access the NuGet audit turns into an error, so restore runs with it disabled
+(`-p:NuGetAudit=false`) or from the local cache; packages missing from the cache are restored by the
+user, and the agent then builds without restore.
 
 The solution file is `MySite.slnx` — the XML solution format, not `.sln`. It needs the .NET 10 SDK
 or Visual Studio 2022 17.13 and later; an older Visual Studio cannot open it.
@@ -280,8 +282,10 @@ only needs a non-empty connection string.
    stack moved; `CODING_STANDARDS.md` when a code rule changed; `docs/standards/process.md` or
    `docs/standards/facts.md` when a process rule or a project fact changed.
 6. For frontend work, `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm test` and — with the local
-   stack up — `pnpm test:e2e` from `frontend/` pass with no errors and no warnings, and the four
-   mandatory screen states are implemented where a screen reads data.
+   stack up — `pnpm test:e2e` from `frontend/` pass with no errors and no warnings; the build stays
+   inside the bundle budget; a screen implements the four mandatory states and passes the
+   accessibility checklist; and state that must be shareable through a link is reproducible from the
+   URL.
 7. Generated artefacts follow the contract in the same change: `backend/docs/openapi.json` and the
    client types are regenerated, not edited by hand, and the two CI diff checks pass.
 

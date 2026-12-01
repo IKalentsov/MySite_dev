@@ -1,36 +1,25 @@
 # process.md — how work is done in this project
 
-Process rules: what wins when documents disagree, engineering discipline, how skills are reached and
-laid out, the git protocol, and how the agent builds inside its environment. Read it before starting
-any task — it governs work, not only code.
+Process rules: engineering discipline, how skills are reached and laid out, and the git protocol.
+Read it before starting any task — it governs work, not only code.
 
-Moved here verbatim from the previous instructions file. The wording, the order and the examples are
-unchanged; only the address changed.
-
-## Priority when this file and the repository disagree
-
-1. **The base wins on rules.** These instructions replace any older agent configuration.
-2. **The repository wins on facts.** Real paths, solution and layer names, package sets and
-   exact versions, scripts and commands, domains, table names, design system, environment
-   limits. These are not in the base by design and belong in the project-facts section.
-3. **Missing fact ⇒ ask.** Never invent a version, a licence, a command, a file's contents or a
-   project fact, and never leave a placeholder that looks like a decision.
+These rules came from the project's previous instructions file (`.dsh/AGENTS.md`). Where one referred
+to a harness base this project no longer has, it is restated rather than quoted.
 
 ## Engineering discipline
 
-- **One meaning, one place.** A skill, a principle or a template lives in one section; copies
-  inside projects are consumables, never the source of truth.
-- **Versions are pinned exactly.** No floating ranges and no `latest`.
-- **A third-party licence stays third-party.** A vendored skill arrives with its source
-  licence; the text is not rewritten. A divergence from the official line is written as an
-  explicit deviation block with a reason and a date.
-- **Keep the global layer minimal.** Model connections and session data only; rules and skills
-  live in the base (sections) or in the project (`.dsh/`).
+- **The repository wins on facts.** Paths, solution and layer names, package sets, exact versions,
+  commands, table names and environment limits come from the repository, never from memory or from an
+  older document.
+- **A missing fact is asked, not invented.** Never invent a version, a licence, a command or a
+  file's contents, and never leave a placeholder that looks like a decision.
+- **One meaning, one place.** A rule, a principle or a template lives in one document; a copy inside
+  a project is a consumable, never the source of truth.
+- **Versions are pinned exactly.** No floating ranges and no `latest`; a bump is a separate change.
+- **A third-party licence stays third-party.** A vendored skill arrives with its source licence and
+  is not rewritten; a divergence is written as an explicit deviation with a reason and a date.
 
 ## Skills: which ones the agent reaches on its own
-
-The catalog of skill descriptions sits in the session from the start, so a skill is chosen by
-matching that catalog against the task. The library is large; the matching is the work.
 
 - **On a task inside a skill's scope, the skill is loaded.** Read the catalog, take the one
   whose description matches the task, and follow it.
@@ -121,16 +110,3 @@ literals.
 - Каталог `.scratch/` тебе не принадлежит. Единственное исключение — в конце ты дописываешь
   `## Answer` и `Status: resolved` в файл **своей** задачи. `map.md` не редактируй: строку в
   «Decisions so far» дописывает планер.
-
-## Building inside the agent environment
-
-- A multi-process build uses named pipes, which the sandbox blocks: build and restore run with
-  `-m:1`.
-- Without network access the NuGet audit turns into an error: restore runs with the audit
-  disabled or from the local cache.
-- Packages missing from the cache are restored by the user; the agent builds without restore.
-- Running the containers and applying migrations to the **local** database is part of the executor's
-  job: `docker compose up -d`, `docker compose ps`, `pg_isready`, `dotnet ef database update`.
-  Pushing the task branch and opening its pull request are the executor's too. Merging that pull
-  request, the live database and the deployment belong to the user. The exact commands and the
-  boundary are in `.dsh/AGENT-TASKS.md`.

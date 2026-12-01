@@ -144,14 +144,10 @@ What counts as a design mistake:
 - An external failure does not travel through the layers as an exception: infrastructure catches
   the concrete exceptions and returns a typed error.
 
-**Responsibility boundaries**
-
-| Layer | Does | Does not |
-|---|---|---|
-| Controller | Accepts the request, validates the shape, returns a response | Hold domain rules |
-| Use case | Orchestrates domain and infrastructure, owns the transaction | Know about HTTP |
-| Domain | Rules and invariants | Know about a database, the network or DI |
-| Infrastructure | Implements abstractions, absorbs the outside world's exceptions | Make business decisions |
+**Responsibility boundaries.** They follow from the layer rules above, not from a second table: the
+controller holds no domain rules, the use case owns the transaction and knows nothing about HTTP, the
+domain knows nothing about a database, the network or DI, and infrastructure absorbs the outside
+world's exceptions without making business decisions.
 
 ### Observability and configuration
 
@@ -201,10 +197,8 @@ What counts as a design mistake:
 | Architecture | Dependency direction and structural conventions | Assembly inspection (ArchUnitNET or an equivalent) |
 
 - **TDD where a rule is involved:** a failing test on the business rule first, then the
-  implementation.
-- **One test, one behaviour.** The name describes the scenario and the expected outcome.
-- **Duplicated test bodies are removed by parameterisation** (`[Theory]` and the like), not by
-  silencing an analyser rule.
+  implementation. The craft is the `tdd` skill; the rule here is narrower — a business rule is never
+  written before a test that fails on it.
 
 **Architecture tests as fitness functions**
 
@@ -223,14 +217,7 @@ What counts as a design mistake:
 - Module tests make no external calls: abstractions are substituted.
 - Execution order does not affect the result; tests are isolated by state.
 
-**Acceptance**
-
-- The build is clean, with no errors **and no warnings**: under `TreatWarningsAsErrors` a warning
-  is a build error.
-- All tests are green, including the pre-existing ones: regressions are not acceptable.
-- New functionality is covered at the matching level; an exception is granted by the user.
-- Tests are run the way the project runs them: the commands come from the project's
-  `WORKFLOW.md`, not from memory.
+The acceptance bar is the Definition of done in `WORKFLOW.md`; it is not restated here.
 
 ### Toolchain
 
@@ -270,47 +257,24 @@ What counts as a design mistake:
 
 ## Frontend
 
-> **Deviation from the harness base.** The base's reference frontend is a Vite SPA in a pnpm `apps/`
-> monorepo. This project uses Next.js with the App Router, TypeScript, Tailwind CSS, shadcn/ui and
-> Feature-Sliced Design instead. The owner decided it; the reasoning is in
-> `docs/adr/0004-nextjs-app-router-and-fsd-frontend.md`. The rules below are the base's rules
-> re-drafted for that stack — the stack-agnostic ones are unchanged, and the stack-specific
-> decisions are recorded in ADR-0004 and the tickets.
+> **Deviation from the original frontend reference.** That reference was a Vite SPA in a pnpm
+> `apps/` monorepo. This project uses Next.js with the App Router, TypeScript, Tailwind CSS,
+> shadcn/ui and Feature-Sliced Design instead. The owner decided it; the reasoning is in
+> `docs/adr/0004-nextjs-app-router-and-fsd-frontend.md`.
 
 ### Stack and structure
 
-**Stack**
-
-| Layer | Technologies |
-|---|---|
-| Build | Next.js (App Router), React, TypeScript |
-| UI | Tailwind CSS, shadcn/ui components |
-| Data | Server Components and a thin server-side data function; no query library (ticket 18) |
-| Forms | react-hook-form + zod |
-| API | Backend OpenAPI schema → a generated client |
-| Tests | Vitest, React Testing Library, MSW, Playwright — chosen in ticket 10, installed in ticket 20 |
-| Quality | ESLint (flat config), typescript-eslint, Prettier, git hooks |
+**Stack.** The technologies, the package set and the physical layout are facts, not rules:
+`docs/standards/facts.md` (§ Project facts). This section states what follows from them.
 
 Exact versions are pinned in the **pnpm catalog** in `pnpm-workspace.yaml`; a workspace package
 references them as `"catalog:"` rather than repeating a range, and a version bump is a separate
-change with a reason. This replaces the base's "monorepo root `package.json`" wording (owner's
-decision): in a pnpm workspace a root `package.json` does not hold the packages to one React or one
+change with a reason. A root `package.json` does not hold the packages to one React or one
 TypeScript, which is the drift the rule exists to prevent.
 
-**Monorepo layout (pnpm)**
-
-```
-frontend/
-├── apps/web/                 # the Next.js app
-├── apps/<second-app>/        # a landing page or a second client — its own app
-├── packages/ui/              # design system: components, tokens, styles
-├── packages/api-client/      # generated client
-├── packages/shared/          # types, utilities, constants
-├── packages/eslint-config/   # shared linter configs
-├── packages/tsconfig/        # base tsconfigs
-├── pnpm-workspace.yaml
-└── package.json              # root scripts and versions
-```
+**Monorepo layout (pnpm).** One app per client under `apps/`, never a second route tree inside
+`apps/web`; shared code is its own package under `packages/`. The current tree is a fact in
+`docs/standards/facts.md`, not a rule.
 
 **Feature-Sliced Design: layers**
 
@@ -334,15 +298,13 @@ app → _pages → widgets → features → entities → shared
 - **There is no separate FSD `app` layer.** The App Router's `app/` directory is the composition
   root; the FSD `pages` layer is `_pages`, because `src/pages` is the Pages Router. The design
   system (`packages/ui`) sits below `shared`: its public API may be imported from any layer.
-- **`export *` barrels are out:** they break tree-shaking. An explicit `index.ts` as the public API
-  of a slice or a workspace package is required, with named exports only.
 - Generated files (the API client) are never edited by hand. Components do not import the generated
   code or the client package directly: a slice's server-side data function calls the client's
-  public API (ticket 18).
+  public API.
 
 ### Data and state
 
-> **Data fetching is settled (ticket 18).** The screen is a Server Component; a thin slice-level
+> **Data fetching is settled.** The screen is a Server Component; a thin slice-level
 > data function calls the generated client, and a synchronous view receives the data as props.
 > There is no query library: client state is for client concerns only. See "Data fetching" below.
 
@@ -354,7 +316,7 @@ app → _pages → widgets → features → entities → shared
   page): a link to a result survives a reload and forwarding.
 - Derived values are computed, not stored as a second field.
 
-**Data fetching (ticket 18)**
+**Data fetching**
 
 - The page is a Server Component; `_pages/<slice>/api/` is the only place that knows the API client.
 - The synchronous view takes data as props and renders empty, success and partial; loading and
@@ -380,7 +342,7 @@ app → _pages → widgets → features → entities → shared
 - When the backend schema changes, the client is regenerated in the same change; a divergence is
   caught by CI.
 - The UI works only through the slice's public API: components do not call the client; a slice's
-  server-side data function does (ticket 18).
+  server-side data function does.
 
 ### UI and accessibility
 
@@ -398,25 +360,14 @@ Every screen with asynchronous data implements **four** states, even when "empty
 Cross-cutting states: "no access" (where authorisation exists) and "partial load" — show what
 arrived, marked as partial.
 
-**Accessibility (WCAG 2.2 AA — mandatory)**
-
-- **Semantics:** `<button>` for actions, `<a>` for navigation, `<label>` for inputs.
-- **Keyboard:** everything interactive is reachable by Tab, focus is visible, and the focus order
-  matches the visual one.
-- **Forms:** an error is tied to its field and announced; required fields and formats are
-  declared.
-- **Asynchronous results:** the changing container is marked as a polite live region so the result
-  is announced.
-- **Images:** meaningful ones carry a text alternative, decorative ones carry an empty one.
-  Icon-only buttons carry a screen-reader label.
-- **Interactive targets** are at least 24×24 CSS px.
-- **Contrast** of text and controls meets AA; it is checked against a checklist, not by eye.
+**Accessibility (WCAG 2.2 AA — the project bar).** The whole standard applies, not a chosen subset.
+The recipes and the checks are vendored rather than restated here — see "Where the recipes are"
+below. What is a project decision is the bar itself, and the four screen states above.
 
 **Styling**
 
-- Utilities and theme tokens only. A per-component CSS file, inline styles and direct DOM
-  manipulation are out.
-- Colours, spacing and radii come from tokens: hard-coded values and `!important` are out.
+- Utilities and theme tokens only: a per-component CSS file, inline styles, direct DOM
+  manipulation, hard-coded values and `!important` are out.
 - Dark theme and responsiveness are part of the design system, not a separate "later" task.
 
 **Where the recipes are**
@@ -439,48 +390,13 @@ the recipes that meet it.
   them), barrel files.
 - **A linter or type rule is not switched off instead of fixing the code.** Relaxing a rule is the
   user's decision, with a reason and a registry entry in the project.
-- A git hook runs lint on the staged files and `tsc --noEmit` over the whole project whenever a
-  `.ts`/`.tsx` file is staged. Types are project-wide because TypeScript ignores `tsconfig.json`
-  when files are passed on the command line; `--cache` is not used for typed or boundary rules
-  (ticket 10).
 
-**Tests**
+**Tests.** Component behaviour through accessible roles and text (React Testing Library), the network
+substituted at the request level (MSW), a critical path in a browser (Playwright). Tests check
+behaviour, not implementation: markup snapshots and reaching into internal state are out. New
+functionality arrives with a test at the matching level. The commands and the git hook are in
+`WORKFLOW.md`, and the acceptance bar is its Definition of done.
 
-| Level | What it checks |
-|---|---|
-| Unit | Utilities, reducers, pure functions, validation schemas |
-| Component | Component behaviour through accessible roles and text (React Testing Library) |
-| Integration | A client-fetched screen with the network substituted (MSW); a server-rendered screen is covered by component tests of its sync view plus Playwright for the data path (ticket 18) |
-| End-to-end | A critical user path in a browser (Playwright) |
-
-- Tests check **behaviour, not implementation**: markup snapshots and reaching into internal
-  state are out.
-- The network is substituted at the request level, not by mocking modules.
-- New functionality arrives with a test at the matching level.
-
-The runner and its configs are installed in ticket 20; before that the frontend gates are `lint`,
-`typecheck` and `build`.
-
-**Definition of done**
-
-1. `typecheck` and `lint` pass with no errors and no warnings.
-2. Tests are green; new functionality is covered at the matching level (the frontend runner is
-   installed in ticket 20).
-3. The build passes and the bundle stays inside the project's budget.
-4. The screen implements every mandatory state and passes the accessibility checklist.
-5. State that must be shareable through a link is reproducible from the URL.
-6. No forbidden techniques; new dependencies are either absent or agreed.
-7. Documentation and derived artefacts (the generated client, the stack schema) are updated when
-   versions, structure or a contract changed.
-
-**Red lines**
-
-- Switching off a linter or type rule instead of fixing the code.
-- Committing a generated client that diverges from the backend OpenAPI schema.
-- Duplicating server data into a client store or local state "for convenience".
-- Working around types and "temporarily" breaking the FSD boundary between layers or between
-  slices.
-- Editing generated code by hand.
-- Implementing a screen without handling the empty result and the error.
-- Adding a dependency without justification and a check of its licence and freshness.
+**Dependencies.** A new dependency arrives with a justification and a check of its licence and
+freshness.
 
