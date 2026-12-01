@@ -233,7 +233,7 @@ frontend/packages/api-client/
   (`globalIgnores` в корневом `eslint.config.mjs`), `tsc --noEmit` **включает**. Основание: код не
   наш, править его нельзя, а корректность гарантируют компилятор и `git diff`; линтовать его —
   значит превратить обновление генератора в неисправимую ошибку сборки. Это требует строки в
-  `.dsh/AGENTS.md` (Quality → Lint and types) — правит планер.
+  `CODING_STANDARDS.md` (Quality → Lint and types) — правит планер.
 - `cache: "no-store"` передаётся в `client.GET` как fetch-опция; base URL — `process.env.API_BASE_URL`,
   не `import.meta.env` (Vite-механизм, в Next.js Server Component его нет).
 - Query-библиотеки нет: клиент — тонкая функция, вызываемая из `getHomeContent`.
@@ -288,11 +288,11 @@ frontend/packages/api-client/
 6. **`import.meta.env` в Next.js не используется** — это Vite-механизм; base URL берётся из
    `process.env.API_BASE_URL` в server-компоненте.
 
-### Требует правки `.dsh/AGENTS.md` и `map.md` (правит планер)
+### Требует правки `CODING_STANDARDS.md` и `map.md` (правит планер)
 
-- **`.dsh/AGENTS.md` → Frontend → Quality → Lint and types:** generated-код исключён из ESLint,
+- **`CODING_STANDARDS.md` → Frontend → Quality → Lint and types:** generated-код исключён из ESLint,
   включён в `tsc --noEmit`; основание — код не авторский, его гарантирует компилятор + `git diff`.
-- **`.dsh/AGENTS.md` → Frontend → API client:** уточнить, что схема производится на сборке
+- **`CODING_STANDARDS.md` → Frontend → API client:** уточнить, что схема производится на сборке
   бэкенда и коммитится в `backend/docs/openapi.json`; «UI не вызывает клиент» означает
   «компоненты не вызывают, вызывает `_pages/home/api/getHomeContent`».
 - **`WORKFLOW.md` → Frontend:** добавить команды генерации схемы и клиента, шаг `git diff` в CI.

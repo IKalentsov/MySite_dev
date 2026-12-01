@@ -445,7 +445,7 @@ The policy:
   not authored here, cannot be fixed here, and is already protected by the compiler and by the
   regeneration diff; linting it would only turn a generator upgrade into an unfixable build break.
   This is a scope decision, not a disabled rule on authored code. It needs a sentence in
-  `.dsh/AGENTS.md` under Quality → Lint and types (planner's edit).
+  `CODING_STANDARDS.md` under Quality → Lint and types (planner's edit).
 - The CI diff is the guarantee that the generated file matches the committed schema.
 - The generated output has no `any` today; if a future generator version emits one, it appears in the
   review diff. The project's no-`any` rule applies to authored code, and the generated output is
