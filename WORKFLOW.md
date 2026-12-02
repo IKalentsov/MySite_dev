@@ -123,6 +123,9 @@ It listens on `http://localhost:5054`. `src/MySite.Web/Content.http` holds a req
 endpoint and for both health probes. In Development the OpenAPI document is at
 `/openapi/v1.json` and Scalar renders it at `/scalar/v1`.
 
+The same sequence with Visual Studio — which file to open, which launch profile, and when the
+migration and the seed run — is in [`docs/run-locally.md`](docs/run-locally.md) (in Russian).
+
 The connection string placeholder in `appsettings.json` (`ConnectionStrings:DefaultConnection` set
 to `""`) causes a startup exception if no real value is provided — see the infrastructure layer's
 `AddInfrastructure` extension for the check.
