@@ -141,6 +141,27 @@ PostgreSQL, одна публичная страница на Next.js читае
 - [18 — Граница данных](issues/18-data-fetching-boundary.md): серверный первый экран, тонкая
   `getHomeContent` поверх клиента, синхронный view на пропсах, без query-библиотеки; Vitest — view
   и клиент, Playwright — серверный путь и четыре состояния.
+- [11 — Сгенерированный API-клиент](issues/11-generated-api-client.md): `openapi-typescript` 7.13.0 +
+  `openapi-fetch` 0.17.0; схема снимается на сборке бэкенда
+  (`Microsoft.Extensions.ApiDescription.Server` 10.0.12) в закоммиченный `backend/docs/openapi.json`,
+  типы — в `frontend/packages/api-client/src/generated/openapi.d.ts`; клиент — тонкая обёртка над
+  `fetch`, без query-библиотеки и без сгенерированного рантайма. Ветка `feature/generated-api-client`,
+  PR #19.
+- [15 — Подключить сгенерированный клиент](issues/15-wire-generated-client.md): пакет
+  `@mysite/api-client` с публичным API `src/index.ts` (`createApiClient`, `getHome`, `ApiError`, типы),
+  `baseUrl` из `API_BASE_URL`; единственная граница данных — `_pages/home/api/get-home-content.ts`,
+  импорт клиента разрешён только слою `pages`; CI двумя шагами проверяет, что схема и сгенерированные
+  типы не расходятся.
+- [16 — Страница целиком](issues/16-the-page-itself.md): `/[lang]` с шапкой, «Обо мне», проектами и
+  контактами; четыре состояния (success / empty / partial / error) реализованы и покрыты тестами;
+  приёмка `better-*` дала постоянное подчёркивание ссылок, кольцо фокуса, цели 24×24 px, `h1` 30 px и
+  `65ch`; контраст 4.74:1–19.8:1. Ветка `feature/the-page-itself`, PR #22.
+- [20 — Тест-контур фронтенда](issues/20-frontend-test-contour.md): Vitest 5.0.3 + RTL + MSW 3 +
+  Playwright 1.63, пины в pnpm-каталоге; `vitest.config.mts`, `pnpm test` / `pnpm test:e2e`, CI гоняет
+  оба; первый e2e (`home.spec.ts`) проходит без базы и API.
+- [21 — Синхронизировать документы после скаффолда](issues/21-sync-docs-after-frontend-scaffold.md):
+  `map.md`, `CODING_STANDARDS.md`, `.dsh/AGENT-TASKS.md`, `WORKFLOW.md` и шапки тикетов 07/11/15/16
+  приведены к решениям 12/14/18, тикет 20 заведён; кода нет.
 
 Решения, принятые при разметке карты и записанные прямо здесь:
 
