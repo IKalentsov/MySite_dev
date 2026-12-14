@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Globalization;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MySite.Application.Content.Seeding;
 
@@ -119,12 +120,21 @@ public static class SeedCommand
 
             return 0;
         }
+        catch (DbUpdateException exception)
+        {
+            return await ReportDatabaseFailureAsync(exception);
+        }
         catch (DbException exception)
         {
-            await Console.Error.WriteLineAsync(
-                $"The seed failed while writing to the database: {exception.Message}.");
-            return 2;
+            return await ReportDatabaseFailureAsync(exception);
         }
+    }
+
+    private static async Task<int> ReportDatabaseFailureAsync(Exception exception)
+    {
+        await Console.Error.WriteLineAsync(
+            $"The seed failed while writing to the database: {exception.Message}.");
+        return 2;
     }
 
     private static string? ParseFilePath(string[] args)

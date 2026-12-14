@@ -1,7 +1,7 @@
 # 01 — Устранить находки полного код-ревью
 
 Type: task
-Status: ready-for-agent
+Status: claimed
 
 ## Как работать с этой задачей
 

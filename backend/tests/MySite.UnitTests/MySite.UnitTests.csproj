@@ -14,6 +14,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\MySite.Domain\MySite.Domain.csproj" />
     <ProjectReference Include="..\..\src\MySite.Application\MySite.Application.csproj" />
+    <ProjectReference Include="..\..\src\MySite.Web\MySite.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>
