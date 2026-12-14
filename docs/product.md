@@ -34,13 +34,15 @@ Today it runs locally only: a domain, hosting and deployment are not chosen.
 ## What works now
 
 - The backend serves the combined home response and the separate profile and projects endpoints,
-  with locale fallback and keyset pagination. The schema is one generated migration; content is
-  loaded by the seed command.
+  with locale fallback and keyset pagination. The schema is created by generated migrations; content
+  is loaded by the seed command.
 - The frontend renders the public page from the generated API client: header, «about me», project
   list, contacts, locale switch, loading skeleton and error boundary. Unit/component tests and
-  Playwright cover the states and the data path; the local data-path run needs the running stack.
-- The backend has unit, architecture and PostgreSQL integration tests; both CI workflows and the
-  generated API contract are in place. `WORKFLOW.md` is the command reference.
+  Playwright cover the states and the data path, and CI runs the data path against PostgreSQL and
+  the API.
+- The backend has unit, architecture and PostgreSQL integration tests, including the content read
+  contract; both CI workflows and the generated API contract are in place. `WORKFLOW.md` is the
+  command reference.
 - The shipped content is deliberately placeholder content. The contact links are placeholders too.
 
 ## Deferred: the owner's texts

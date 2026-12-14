@@ -4,12 +4,14 @@ on:
   pull_request:
     paths:
       - "frontend/**"
+      - "backend/docs/openapi.json"
       - ".github/workflows/frontend.yml"
   push:
     branches:
       - develop
     paths:
       - "frontend/**"
+      - "backend/docs/openapi.json"
       - ".github/workflows/frontend.yml"
 
 permissions:
@@ -21,12 +23,33 @@ concurrency:
 
 jobs:
   gates:
-    name: Lint, typecheck, build
+    name: Lint, typecheck, build, E2E
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: frontend
+
+    # The data-path Playwright specs need the real stack: PostgreSQL, migrations, seed and the
+    # API. The service is the same PostgreSQL image the local compose file pins.
+    services:
+      postgres:
+        image: postgres:18.6-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mysite
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mysite"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      ConnectionStrings__DefaultConnection: "Host=127.0.0.1;Port=5433;Database=mysite;Username=postgres;Password=postgres"
+      ASPNETCORE_ENVIRONMENT: Development
 
     steps:
       - uses: actions/checkout@v7
@@ -41,12 +64,19 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
 
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.401
+
       - name: Install
         run: pnpm install --frozen-lockfile
 
       # The types are generated from the committed schema; a schema move that was
       # not followed by a regeneration fails here, before the gates run. The
       # pathspec is relative to the repository root, hence the -C and the prefix.
+      # The workflow is also triggered by a change to backend/docs/openapi.json, so a
+      # backend-only schema change cannot skip this check.
       - name: Check the generated client matches the schema
         run: |
           pnpm --filter @mysite/api-client generate
@@ -67,5 +97,38 @@ jobs:
       - name: Test
         run: pnpm --filter @mysite/web test
 
+      # The real Next.js -> API -> PostgreSQL path is mandatory in CI. The second seed adds
+      # 19 fixture projects, so the home page has 22 published projects and must follow the
+      # cursor past its first page of 20.
+      - name: Prepare the API and the database
+        working-directory: backend
+        run: |
+          dotnet restore MySite.slnx
+          dotnet build MySite.slnx --no-restore -m:1
+          dotnet tool install --global dotnet-ef --version 10.0.9 || dotnet tool update --global dotnet-ef --version 10.0.9
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          dotnet ef database update -p src/MySite.Infrastructure.Postgres -s src/MySite.Web
+          dotnet run --project src/MySite.Web --no-build -- seed --file "$GITHUB_WORKSPACE/backend/content/site-content.json"
+          dotnet run --project src/MySite.Web --no-build -- seed --file "$GITHUB_WORKSPACE/frontend/apps/web/e2e/fixtures/many-projects.json"
+
+      - name: Start the API
+        working-directory: backend
+        env:
+          ASPNETCORE_URLS: http://127.0.0.1:5054
+        run: |
+          nohup dotnet run --project src/MySite.Web --no-build --no-launch-profile > "$RUNNER_TEMP/mysite-api.log" 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --show-error http://127.0.0.1:5054/health/ready > /dev/null; then
+              echo "The API is ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "The API did not become ready."
+          cat "$RUNNER_TEMP/mysite-api.log"
+          exit 1
+
       - name: E2E
+        env:
+          API_BASE_URL: http://127.0.0.1:5054
         run: pnpm --filter @mysite/web test:e2e

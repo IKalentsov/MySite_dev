@@ -117,11 +117,9 @@ namespace MySite.Infrastructure.Postgres.Migrations
                     b.HasKey("Id")
                         .HasName("pk_projects");
 
-                    b.HasIndex("IsPublished")
-                        .HasDatabaseName("ix_projects_is_published");
-
-                    b.HasIndex("SortOrder")
-                        .HasDatabaseName("ix_projects_sort_order");
+                    b.HasIndex("IsPublished", "Year", "SortOrder", "Id")
+                        .IsDescending(false, true, false, false)
+                        .HasDatabaseName("ix_projects_is_published_year_sort_order_id");
 
                     b.ToTable("projects", (string)null);
                 });
