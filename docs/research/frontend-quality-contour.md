@@ -1,5 +1,10 @@
 # The frontend quality and test contour — the evidence
 
+> Historical research note, not current instructions. Some recommendations and package versions here
+> were superseded while the project was built. Current decisions: [ADR-0004](../adr/0004-nextjs-app-router-and-fsd-frontend.md),
+> [`ARCHITECTURE.md`](../../ARCHITECTURE.md), [`WORKFLOW.md`](../../WORKFLOW.md) and
+> [`CODING_STANDARDS.md`](../../CODING_STANDARDS.md).
+
 The question: [ADR-0004](../adr/0004-nextjs-app-router-and-fsd-frontend.md) left the test runner
 listed as Vitest, unconfirmed for Next.js. The project's rules require four test levels
 (unit / component with React Testing Library / integration with MSW / end-to-end with Playwright),

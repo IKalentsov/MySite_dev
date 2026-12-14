@@ -1,5 +1,9 @@
 # The frontend stack: exact versions and what they require
 
+> Historical research note, not current instructions. Versions have since moved; the pinned set is
+> the catalog in `frontend/pnpm-workspace.yaml`. Current decisions:
+> [ADR-0004](../adr/0004-nextjs-app-router-and-fsd-frontend.md) and [`ARCHITECTURE.md`](../../ARCHITECTURE.md).
+
 The question: what are the current stable versions of the tools this project's frontend is built
 from, are they compatible with each other, do pnpm workspace packages need
 `transpilePackages`, what exactly gets pinned and where, and how is the dark theme actually done

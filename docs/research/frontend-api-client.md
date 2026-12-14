@@ -1,5 +1,10 @@
 # The generated API client: the schema, the generator, and the CI checks
 
+> Historical research note, not current instructions. It records the investigation before the client
+> was wired; the generated files and the single `/api/v1/home` contract are now implemented. Current
+> contract: [ADR-0004](../adr/0004-nextjs-app-router-and-fsd-frontend.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md)
+> and [`WORKFLOW.md`](../../WORKFLOW.md).
+
 The question: the project requires the frontend to consume the backend through a client generated
 from the backend's OpenAPI document, never edit the generated files by hand, regenerate in the same
 change that moves the schema, and let CI catch a divergence. Which generator, at which exact

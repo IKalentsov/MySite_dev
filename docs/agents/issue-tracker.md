@@ -12,7 +12,11 @@ Issues and specs for this repo live as markdown files in `.scratch/`.
 
 ## This repo
 
-- The live effort is `.scratch/site-development/`, mapped by `map.md`; its tickets are in `issues/`.
+- There is no active effort. The completed `site-development` effort was absorbed into the durable
+  documentation (start at [`docs/README.md`](../README.md)) and removed from the working tree; git
+  history keeps it.
+- A new effort gets its own `.scratch/<effort>/` with `map.md` and `issues/`. Do not put a new
+  effort inside an old folder.
 - The standing contract for an executor — branch, environment, commands, definition of done — is `.dsh/AGENT-TASKS.md`.
 - Who may write what inside `.scratch/` is set by `docs/standards/process.md`.
 
@@ -35,4 +39,4 @@ Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.
 - **Claim**: set `Status: claimed` and save before any work. In this repo the owner hands the ticket over by path (`.dsh/AGENT-TASKS.md` §0), so the executor claims it as its first write.
 - **Resolve**: append the answer under an `## Answer` heading, set `Status: resolved`, then append a context pointer (gist + link) to the map's Decisions-so-far in `map.md`.
 
-The state values themselves are `.dsh/AGENT-TASKS.md` §13: a `site-development` ticket goes `open` → `claimed` → `resolved`, and the owner moves it back to `open` when a pull request draws a finding. A triage role can be the value before the executor picks the ticket up; `claimed` replaces it.
+The state values themselves are `.dsh/AGENT-TASKS.md` §13: a ticket goes `open` → `claimed` → `resolved`, and the owner moves it back to `open` when a pull request draws a finding. A triage role can be the value before the executor picks the ticket up; `claimed` replaces it.

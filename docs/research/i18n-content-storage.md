@@ -1,5 +1,9 @@
 # Bilingual content storage — the evidence
 
+> Historical research note, not current instructions. Its Next.js route discussion predates the route
+> decision; current routing is described in [`ARCHITECTURE.md`](../../ARCHITECTURE.md) and the storage
+> decision below is still [ADR-0005](../adr/0005-bilingual-content-storage.md).
+
 The question: how should Russian and English content be stored in PostgreSQL for this site, and how
 does that pair with Next.js App Router internationalisation? This note holds the evidence and the
 sources; the decision itself is in
