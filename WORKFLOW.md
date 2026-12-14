@@ -153,8 +153,8 @@ repeats a range. Node 24 or newer and pnpm 12.9.1 are expected (`engines.node`,
 | `pnpm typecheck` | `next typegen` and `tsc --noEmit` in `apps/web`, plus `tsc --noEmit` in the typed workspace packages (root `pnpm --recursive --if-present run typecheck`) |
 | `pnpm build` | `next build` for `apps/web`; it also type-checks the routes and writes the production bundle |
 | `pnpm --filter @mysite/api-client generate` | regenerates the client types from `backend/docs/openapi.json`; see "Generated API client" below |
-| `pnpm test` | the frontend tests: Vitest through the `@mysite/web` filter, then Playwright against `next start` on port 3100. The data-path specs need the local stack; they skip themselves only in CI |
-| `pnpm --filter @mysite/web test:e2e` | Playwright only; the home page's data path needs the local stack, see "End-to-end tests" below |
+| `pnpm test` | the frontend tests: Vitest through the `@mysite/web` filter, then Playwright against `next start` on port 3100. The data-path specs need the API on `:5054` and the seeded database; `E2E_SKIP_DATA_PATH=1` skips them and their fixture seed, leaving only the stack-free specs |
+| `pnpm --filter @mysite/web test:e2e` | Playwright only; the home page's data path needs the local stack. `E2E_SKIP_DATA_PATH=1` runs only the stack-free specs; see "End-to-end tests" below |
 
 `pnpm format` rewrites files with Prettier 3.9.9 and `pnpm format:check` reports instead of writing.
 Formatting is not a gate of its own: ESLint only turns off the rules Prettier owns.
@@ -168,10 +168,19 @@ absent so typed and boundary rules do not reuse stale results. Lefthook looks fo
 config at the Git root, which is the repository root, not `frontend/`; the committed hook therefore
 passes `LEFTHOOK_CONFIG` explicitly instead of relying on `lefthook install`.
 
-CI is `.github/workflows/frontend.yml`: pinned pnpm 12.9.1 and Node 24.18.0, then
+CI is `.github/workflows/frontend.yml`. A pull request or a push to `develop` triggers it when
+`frontend/**`, `backend/docs/openapi.json` or the workflow itself changes. With pnpm 12.9.1,
+Node 24.18.0 and .NET SDK 10.0.401 pinned, the job runs
 `pnpm install --frozen-lockfile` → `pnpm --filter @mysite/api-client generate` → `git diff
 --exit-code -- frontend/packages/api-client` → `pnpm lint` → `pnpm typecheck` → `pnpm build` →
-install Chromium → `pnpm --filter @mysite/web test` → `pnpm --filter @mysite/web test:e2e`.
+install Chromium → `pnpm --filter @mysite/web test`.
+
+The job then prepares the real stack for `pnpm --filter @mysite/web test:e2e`: PostgreSQL 18.6,
+`dotnet ef database update`, seeding `backend/content/site-content.json` and
+`frontend/apps/web/e2e/fixtures/many-projects.json`, and the API on `http://127.0.0.1:5054`.
+Playwright's global setup runs the fixture seed again idempotently, and the data-path specs run
+without a skip. The extra `backend/docs/openapi.json` trigger is what makes a schema-only backend
+change run the generated-types diff instead of bypassing the frontend job.
 
 ## End-to-end tests
 
@@ -182,7 +191,7 @@ The runner is Playwright 1.63.0, configured in `apps/web/playwright.config.ts`: 
 | Spec | What it checks | What it needs |
 |---|---|---|
 | `e2e/home.spec.ts` | the smoke path: `/` redirects to `/ru` and `<html lang="ru">` is set | a build, nothing else |
-| `e2e/page.spec.ts` | the page's real data path: the profile and three published projects, the unpublished project staying hidden, the Russian fallback on `/en` (ADR-0005), the locale switch, no horizontal scroll at 320 px or 360 px, the theme following the system preference | a build, the API on `:5054` and the seeded database |
+| `e2e/page.spec.ts` | the page's real data path: the profile and three published seed projects, the unpublished project staying hidden, the Russian fallback on `/en` (ADR-0005), the locale switch, the projects past the first API page, no horizontal scroll at 320 px or 360 px, the theme following the system preference | a build, the API on `:5054` and the seeded database (the global setup adds the 19-project pagination fixture) |
 
 The screen's four states are component-level facts and live in Vitest: `_pages/home/ui/home-page-view.test.tsx`
 covers empty, success and both partial results, `src/__tests__/loading.test.tsx` the loading skeleton and
@@ -207,11 +216,16 @@ pnpm --filter @mysite/web test:e2e
 The API base URL is `API_BASE_URL` and defaults to `http://localhost:5054`; point it somewhere else
 and the page renders its error state instead. Without the API the data-path spec fails.
 
-In CI the three specs that read data from the API skip themselves (`CI` is set in the job), because
-the workflow has no database and no API: CI runs the smoke spec and the responsive and theme specs,
-which need no stack. The data path is verified locally with the commands above.
-The skip is deliberate and lives in `e2e/page.spec.ts`; running the whole suite against the live
-stack is what the local gate does.
+CI runs the data path, not just the stack-free specs: the frontend workflow supplies PostgreSQL,
+the migrations, the main seed, the pagination fixture and the API as described above, and
+Playwright runs the data-path specs without a skip. The skip is only an explicit opt-out:
+`E2E_SKIP_DATA_PATH=1` makes `global-setup.ts` skip the fixture seed and makes the API-dependent
+tests in `e2e/page.spec.ts` skip, leaving only the stack-free specs. Without that variable they
+fail when the local API or database is missing.
+
+Locally the fixture is not another manual prerequisite: `global-setup.ts` seeds
+`e2e/fixtures/many-projects.json` on every Playwright run unless the opt-out is set. The stack,
+migrations, main seed and API from the commands above still have to be running for the full suite.
 
 ## Generated API client
 
