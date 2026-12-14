@@ -173,10 +173,12 @@ request or a push to `develop`:
 
 | Workflow | Runs when the change touches |
 |---|---|
-| `.github/workflows/backend.yml` | `backend/**` or the workflow itself |
-| `.github/workflows/frontend.yml` | `frontend/**`, `backend/docs/openapi.json` or the workflow itself |
+| `.github/workflows/backend.yml` | `backend/**` except Markdown, or the workflow itself |
+| `.github/workflows/frontend.yml` | `frontend/**` except Markdown, `backend/docs/openapi.json` or the workflow itself |
 
-A change limited to `docs/`, `.scratch/`, `.dsh/` or the root Markdown files triggers neither.
+Markdown files under `backend/` and `frontend/` are excluded from those path filters. A change
+limited to `docs/`, `.scratch/`, `.dsh/`, the root Markdown files or a README inside `backend/`
+or `frontend/` triggers neither workflow.
 The generated schema `backend/docs/openapi.json` is the one deliberate overlap: the backend
 workflow checks that it matches the backend, and the frontend workflow checks that the committed
 client types were regenerated from it.
