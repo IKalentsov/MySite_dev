@@ -30,6 +30,8 @@ public sealed class ProjectCursorTests
     [InlineData("2024:7")]
     [InlineData("2024:7:")]
     [InlineData("2024::6f9619ff-8b86-d011-b42d-00c04fc964ff")]
+    [InlineData("2024:7:6f9619ff-8b86-d011-b42d-00c04fc964ff:")]
+    [InlineData("2024::7:6f9619ff-8b86-d011-b42d-00c04fc964ff")]
     [InlineData("2024:7:6f9619ff-8b86-d011-b42d-00c04fc964ff:extra")]
     [InlineData("year:7:6f9619ff-8b86-d011-b42d-00c04fc964ff")]
     [InlineData("2024:order:6f9619ff-8b86-d011-b42d-00c04fc964ff")]

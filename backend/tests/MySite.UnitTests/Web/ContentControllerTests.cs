@@ -7,7 +7,7 @@ using MySite.Domain.Content;
 using MySite.Web.Controllers;
 using Xunit;
 
-namespace MySite.IntegrationTests;
+namespace MySite.UnitTests.Web;
 
 /// <summary>
 /// The HTTP contract of the content controller without a host: status codes, the validation

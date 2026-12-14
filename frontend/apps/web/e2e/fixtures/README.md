@@ -4,7 +4,10 @@
 `backend/content/site-content.json` and adds 19 published projects, so the home page has 22
 published projects in total and has to follow the API cursor beyond its first page of 20.
 
-Seed it into the local stack after (or before) the shipped content:
+Playwright's `e2e/global-setup.ts` seeds it before the specs run, so the documented local
+commands do not need another manual step. In CI the workflow also seeds it explicitly.
+
+To seed it by hand:
 
 ```powershell
 # from backend/: $PWD/../frontend expands to the repository's frontend directory

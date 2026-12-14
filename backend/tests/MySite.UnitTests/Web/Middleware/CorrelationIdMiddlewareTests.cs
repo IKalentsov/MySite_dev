@@ -4,7 +4,7 @@ using Microsoft.Extensions.Primitives;
 using MySite.Web.Middleware;
 using Xunit;
 
-namespace MySite.IntegrationTests;
+namespace MySite.UnitTests.Web.Middleware;
 
 public sealed class CorrelationIdMiddlewareTests
 {

@@ -43,7 +43,7 @@ public sealed record ProjectCursor
             return false;
         }
 
-        var parts = value.Split(':', StringSplitOptions.RemoveEmptyEntries);
+        var parts = value.Split(':');
 
         if (parts.Length != 3
             || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var year)
