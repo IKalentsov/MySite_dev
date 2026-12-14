@@ -68,9 +68,9 @@ docker compose down
 DirectoryService project's compose file: the credentials come from `backend/.env` (untracked;
 `.env.example` is the template), the container restarts itself, and the volume is mounted at the
 image's own `PGDATA` rather than at a guessed path. Two differences from that template are
-deliberate and commented in the file: no `container_name`, which would collide with another
-project's container of that name, and a pinned image tag, because the volume layout belongs to a
-PostgreSQL major version.
+deliberate and commented in the file: the container is named `mysite_postgres` rather than the
+template's generic `postgres`, which another project already uses, and the image tag is pinned,
+because the volume layout belongs to a PostgreSQL major version.
 
 **It listens on `localhost:5433`, not 5432.** A native PostgreSQL service is installed on this
 machine and owns port 5432, and Windows resolves `localhost` to `::1` first — a container published
@@ -110,8 +110,8 @@ written. A rerun converges: the profile is created once and updated in place on 
 are matched by `link`, each project's translation rows and stack become exactly what the file says,
 and a project missing from the file is reported but never deleted. Exit codes: `0` seeded, `1`
 invalid input (the messages go to stderr), `2` database failure. The file's shape and rules are
-documented in `backend/content/README.md`; the current texts are placeholders until ticket 07
-replaces them.
+documented in `backend/content/README.md`; the shipped texts are placeholders, and writing the
+owner's real texts is deliberately deferred ([`docs/product.md`](docs/product.md)).
 
 ## Run the API
 
@@ -150,10 +150,10 @@ repeats a range. Node 24 or newer and pnpm 12.9.1 are expected (`engines.node`,
 | Command | What it checks |
 |---|---|
 | `pnpm lint` | ESLint 10 flat config: typed linting (`parserOptions.projectService`), FSD layer and slice boundaries (`eslint-plugin-boundaries` plus `import/no-restricted-paths`), deep `@mysite/ui/*` imports, and no conflict with Prettier (`eslint-config-prettier/flat`). Runs without `--cache` |
-| `pnpm typecheck` | `next typegen` and `tsc --noEmit` in every workspace package |
+| `pnpm typecheck` | `next typegen` and `tsc --noEmit` in `apps/web`, plus `tsc --noEmit` in the typed workspace packages (root `pnpm --recursive --if-present run typecheck`) |
 | `pnpm build` | `next build` for `apps/web`; it also type-checks the routes and writes the production bundle |
 | `pnpm --filter @mysite/api-client generate` | regenerates the client types from `backend/docs/openapi.json`; see "Generated API client" below |
-| `pnpm test` | the frontend tests: Vitest through the `@mysite/web` filter, then Playwright against `next start` on port 3100 |
+| `pnpm test` | the frontend tests: Vitest through the `@mysite/web` filter, then Playwright against `next start` on port 3100. The data-path specs need the local stack; they skip themselves only in CI |
 | `pnpm --filter @mysite/web test:e2e` | Playwright only; the home page's data path needs the local stack, see "End-to-end tests" below |
 
 `pnpm format` rewrites files with Prettier 3.9.9 and `pnpm format:check` reports instead of writing.
@@ -164,7 +164,7 @@ The Git hook is installed by `pnpm install`: `frontend/scripts/setup-git-hooks.m
 `frontend/lefthook.yml`. Lint runs on the staged files; `tsc --noEmit` runs over the whole project
 whenever a `.ts`/`.tsx` file is staged. The project-wide type check is deliberate — TypeScript
 ignores `tsconfig.json` when files are passed on the command line — and `--cache` is deliberately
-absent so typed and boundary rules do not reuse stale results (ticket 10). Lefthook looks for its
+absent so typed and boundary rules do not reuse stale results. Lefthook looks for its
 config at the Git root, which is the repository root, not `frontend/`; the committed hook therefore
 passes `LEFTHOOK_CONFIG` explicitly instead of relying on `lefthook install`.
 
@@ -182,7 +182,7 @@ The runner is Playwright 1.63.0, configured in `apps/web/playwright.config.ts`: 
 | Spec | What it checks | What it needs |
 |---|---|---|
 | `e2e/home.spec.ts` | the smoke path: `/` redirects to `/ru` and `<html lang="ru">` is set | a build, nothing else |
-| `e2e/page.spec.ts` | the page's real data path: the profile and three published projects, the unpublished project staying hidden, the Russian fallback on `/en` (ADR-0005), the locale switch, no horizontal scroll at 360 px, the theme following the system preference | a build, the API on `:5054` and the seeded database (ticket 08) |
+| `e2e/page.spec.ts` | the page's real data path: the profile and three published projects, the unpublished project staying hidden, the Russian fallback on `/en` (ADR-0005), the locale switch, no horizontal scroll at 320 px or 360 px, the theme following the system preference | a build, the API on `:5054` and the seeded database |
 
 The screen's four states are component-level facts and live in Vitest: `_pages/home/ui/home-page-view.test.tsx`
 covers empty, success and both partial results, `src/__tests__/loading.test.tsx` the loading skeleton and
@@ -209,7 +209,7 @@ and the page renders its error state instead. Without the API the data-path spec
 
 In CI the three specs that read data from the API skip themselves (`CI` is set in the job), because
 the workflow has no database and no API: CI runs the smoke spec and the responsive and theme specs,
-which need no stack. The data path is verified locally with the commands above, as ticket 16 asked.
+which need no stack. The data path is verified locally with the commands above.
 The skip is deliberate and lives in `e2e/page.spec.ts`; running the whole suite against the live
 stack is what the local gate does.
 
@@ -282,13 +282,14 @@ only needs a non-empty connection string.
 4. No analyser is silenced to make the build pass. The finding is fixed, or the user decides on
    the suppression and it is recorded in the registry below.
 5. Documentation reflects the change: `ARCHITECTURE.md` when the structure, a contract or the
-   stack moved; `CODING_STANDARDS.md` when a code rule changed; `docs/standards/process.md` or
+   stack moved; `docs/product.md` when scope, current state or next direction changed;
+   `CODING_STANDARDS.md` when a code rule changed; `docs/standards/process.md` or
    `docs/standards/facts.md` when a process rule or a project fact changed.
-6. For frontend work, `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm test` and — with the local
-   stack up — `pnpm test:e2e` from `frontend/` pass with no errors and no warnings; the build stays
-   inside the bundle budget; a screen implements the four mandatory states and passes the
-   accessibility checklist; and state that must be shareable through a link is reproducible from the
-   URL.
+6. For frontend work, `pnpm lint`, `pnpm typecheck`, `pnpm build` and `pnpm test` from `frontend/`
+   pass with no errors and no warnings; the Playwright data path runs with the local stack up
+   (`pnpm --filter @mysite/web test:e2e`). The build stays inside the bundle budget; a screen
+   implements the four mandatory states and passes the accessibility checklist; and state that must
+   be shareable through a link is reproducible from the URL.
 7. Generated artefacts follow the contract in the same change: `backend/docs/openapi.json` and the
    client types are regenerated, not edited by hand, and the two CI diff checks pass.
 
@@ -317,6 +318,4 @@ A departure without an entry here is not a decision. The executor's copy of this
 | 2026-10-07 | `dotnet format --verify-no-changes` is not available | The command opens the workspace through MSBuild and needs restore, which the agent sandbox does not run | Every task that would check style | Does not come back: style is checked by the build (`EnforceCodeStyleInBuild=true`) |
 | 2026-12-02 | The expanded guides of `composition-patterns`, `react-best-practices` and `react-view-transitions` ship upstream as `AGENTS.md` | DSH loads any `AGENTS.md` inside a skill directory as directory instructions, so 196 KB of guide would enter every session that touches those folders. The file is renamed `GUIDE.md` and the one-line reference in each `SKILL.md` follows it | Those three verbs only; no other skill ships such a file | A DSH release that stops reading `AGENTS.md` inside a skill directory, or an upstream that names the guide something else |
 
-Resolved departures were removed; their history stays in git. The empty-test row was closed by
-ticket 06, the frontend-gates row by ticket 14, and the inaccessible `git fetch` row by the working
-SSH setup.
+Resolved departures were removed; their history stays in git.

@@ -387,7 +387,9 @@ the recipes that meet it.
 - ESLint (flat config) and `tsc --noEmit` pass with **no errors and no warnings**.
 - Forbidden without a justifying comment: `any`, type suppression (`@ts-expect-error`,
   `@ts-ignore`), double casting through `unknown`, default exports (except where a tool requires
-  them), barrel files.
+  them).
+- A slice or package exposes its public API through an explicit `index.ts` with named exports;
+  wildcard re-exports (`export *`) are forbidden. Do not add a barrel anywhere else.
 - **A linter or type rule is not switched off instead of fixing the code.** Relaxing a rule is the
   user's decision, with a reason and a registry entry in the project.
 

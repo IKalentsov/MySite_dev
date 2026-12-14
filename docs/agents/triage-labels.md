@@ -20,7 +20,7 @@ This repo's tracker is local markdown, so a role is the value of a `Status:` lin
 
 `Status:` holds one value at a time, and the value names the flow the file is in:
 
-- `open`, `claimed`, `resolved` — the executor lifecycle of the `site-development` effort, defined in `.dsh/AGENT-TASKS.md` §13;
+- `open`, `claimed`, `resolved` — the executor lifecycle of an effort's tickets, defined in `.dsh/AGENT-TASKS.md` §13;
 - one of the five roles above — a ticket that has not been picked up yet.
 
 Read the value to know which flow you are in. A file that only ever shows `open`, `claimed` or `resolved` has not entered triage, and nothing in this repo requires that it does. `triage` does not scan `.scratch/` for work on its own: it is invoked with a ticket path or number.

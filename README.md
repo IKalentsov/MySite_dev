@@ -18,12 +18,15 @@ more content can follow without being rebuilt from scratch.
 | `SKILLS.md` | What every skill in the project does, split by how it is reached |
 | `ARCHITECTURE.md` | The stack, the projects and the direction dependencies may point |
 | `WORKFLOW.md` | The exact commands: build, test, database, seed, the frontend, the generated client — plus the definition of done and the journal of deviations |
+| [`docs/README.md`](docs/README.md) | The map of the documentation: which file answers which question |
+| [`docs/product.md`](docs/product.md) | What the site is, its first-version scope, current state, deferred texts and next directions |
 | [`docs/run-locally.md`](docs/run-locally.md) | The order to run it locally — Docker, the schema, the seed, Visual Studio, the page — with the file map and the usual failures; in Russian, for the owner |
 | `docs/standards/process.md` | How work is done: the git protocol, how skills are reached, engineering discipline |
 | `docs/standards/facts.md` | The project's own facts: stack, paths, versions, decisions, open questions |
 | `docs/agents/` | The per-repo configuration the engineering skills read: issue tracker, triage labels, domain docs |
 | `GLOSSARY.md` | The project's vocabulary |
 | `docs/adr/` | Decisions that are hard to reverse, and why |
+| `docs/research/` | Dated evidence behind decisions already made; not living instructions |
 
 ## Running it locally
 

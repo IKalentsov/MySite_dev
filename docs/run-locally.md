@@ -105,11 +105,11 @@ Visual Studio страницу не запускает: Next.js живёт на 
 | `backend/src/MySite.Web/Content.http` | запрос на каждый эндпоинт и на обе проверки здоровья |
 | `backend/src/MySite.Web/appsettings.Development.json` | строка подключения; не в git |
 | `backend/docker-compose.yml`, `backend/.env` | контейнер PostgreSQL и его учётные данные |
-| `backend/content/site-content.json` | тексты для сида; заглушки до тикета 07 |
+| `backend/content/site-content.json` | тексты для сида; сейчас намеренные заглушки |
 | `backend/tests` | юнит-, архитектурные и интеграционные тесты; интеграционным нужен Docker |
 | `frontend/` | pnpm-монорепа; `pnpm dev` запускает страницу |
 | `frontend/apps/web/src` | страница: `app/[lang]`, `_pages/home`, widgets, entities, shared |
-| `.scratch/site-development/issues/` | тикеты; открыт только 07 |
+| `docs/product.md` | что уже работает, что отложено и какие направления следующие |
 
 ## Остановка и сброс
 
@@ -135,7 +135,7 @@ Visual Studio страницу не запускает: Next.js живёт на 
 
 ## Что страница показывает сейчас
 
-Контент — намеренные заглушки: тикет 07
-([`07-owner-writes-the-texts.md`](../.scratch/site-development/issues/07-owner-writes-the-texts.md))
-заменит их словами владельца. Визуальный дизайн — пока минимальная типографика, которая ждёт
-референсов владельца.
+Контент — намеренные заглушки. Наполнение реальными текстами владельца отложено (решение
+15.12.2026), страница продолжает работать на заглушках. Что уже работает, что отложено и какие
+направления следующие — в [docs/product.md](product.md). Визуальный дизайн — пока минимальная
+типографика, которая ждёт референсов владельца.
