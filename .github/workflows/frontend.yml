@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "frontend/**"
+      - "!frontend/**/*.md"
       - "backend/docs/openapi.json"
       - ".github/workflows/frontend.yml"
   push:
@@ -11,6 +12,7 @@ on:
       - develop
     paths:
       - "frontend/**"
+      - "!frontend/**/*.md"
       - "backend/docs/openapi.json"
       - ".github/workflows/frontend.yml"
 

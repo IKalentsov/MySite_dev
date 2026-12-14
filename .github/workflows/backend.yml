@@ -3,13 +3,26 @@
 #
 # The integration tests start their own PostgreSQL container through Testcontainers, so the
 # runner needs a working Docker daemon; GitHub-hosted runners provide one.
+#
+# The workflow is selected by path: Markdown documentation under backend/, and documentation
+# and task files outside backend/, do not change what this job builds or tests.
+# backend/docs/openapi.json is not Markdown: the committed schema is a generated backend
+# artefact, so its change still runs the build.
 name: Backend
 
 on:
   push:
     branches: [develop, master]
+    paths:
+      - "backend/**"
+      - "!backend/**/*.md"
+      - ".github/workflows/backend.yml"
   pull_request:
     branches: [develop, master]
+    paths:
+      - "backend/**"
+      - "!backend/**/*.md"
+      - ".github/workflows/backend.yml"
 
 permissions:
   contents: read
