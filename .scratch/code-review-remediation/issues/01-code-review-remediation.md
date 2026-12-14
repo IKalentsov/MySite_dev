@@ -1,7 +1,7 @@
 # 01 — Устранить находки полного код-ревью
 
 Type: task
-Status: claimed
+Status: resolved
 
 ## Как работать с этой задачей
 
@@ -110,5 +110,90 @@ Status: claimed
 
 ## Answer
 
-<!-- заполняется при закрытии -->
+Ветка: `feature/code-review-remediation`. PR: https://github.com/IKalentsov/MySite_dev/pull/28 (base `develop`).
+
+Коммиты от `fef8dfe`: `8ea1b51` (валидация seed и correlation id), `63c68b8` (порядок, пагинация, индекс, фронтенд, CI и документы), `797e512` (ужесточение курсора, перенос тестов по уровням, авто-сид E2E-фикстуры); коммит с этим Answer — закрывающий в ветке.
+
+### Что сделано
+
+1. **Seed.** `ContentSeedValidator` больше не бросает NRE на `null` в переводе профиля, элементе `projects`, переводе проекта и элементе `stack` — это `SeedContentStatus.Invalid` с ошибками; проверяются объявленные лимиты (200/200/500/500/100) и абсолютный URI только со схемой `http`/`https`. `SeedCommand` ловит и `DbUpdateException` → код 2, сохраняя 1 для невалидного входа и 2 для `DbException`. Регрессии на все перечисленные случаи, границы «ровно в лимит / на 1 больше» и «writer не вызван» — в `SeedContentServiceTests`; коды выхода — в `SeedCommandTests`.
+2. **Порядок и курсор.** Публичный порядок: `year DESC, sort_order ASC, id ASC`; курсор `{year}:{sortOrder}:{id}` несёт все ключи, фильтр продолжения учитывает их все. `ProjectCursor`, DTO-описания, XML-комментарии контроллера, `Content.http`, `backend/docs/openapi.json` и сгенерированные TypeScript-типы обновлены. Тесты: `ProjectCursorTests`, порядок/ties/смена года в `ContentRepositoryTests` и `ContentPaginationTests`.
+3. **Пагинация до фильтрации.** Репозиторий фильтрует проекты, у которых есть перевод в запрошенной локали или в `ru`, сортирует и применяет keyset в SQL до `Take(pageSize + 1)`, затем проекцией в SQL получает только выбранный перевод (requested → `ru`) и упорядоченный стек; коллекционных `Include` больше нет. `nextCursor`/`hasMore` описывают показанные проекты. Проверены скрытые строки в начале, середине и конце, полная страница, пустая выдача, все скрытые строки, fallback и проект без обоих переводов.
+4. **Frontend.** `getHomeContent` обходит все страницы по `nextCursor` до `hasMore === false` (с защитой от отсутствующего/повторяющегося курсора), поэтому представление получает полный список. Vitest: 20 + 1 и 20 + 20 + 1, курсоры, отсутствие дублей. E2E с 22 проектами (19 из фикстуры `e2e/fixtures/many-projects.json`) видит проекты за пределами первой страницы; фикстуру автоматически сеет `e2e/global-setup.ts`, поэтому локальный документированный запуск не требует нового ручного шага.
+5. **Индекс.** В `ProjectConfiguration` один композитный индекс `(is_published, year DESC, sort_order, id)`; миграция `20261214225301_ProjectPublicOrderIndex` сгенерирована командой, накатана локально, `(Pending)` нет. Прежние одиночные `ix_projects_is_published` и `ix_projects_sort_order` удалены как избыточные. EXPLAIN (ANALYZE, BUFFERS) на 50 000 проектах (45 128 ru-переводов, 24 945 en, 40 615 видимых в ru): `Index Scan using ix_projects_is_published_year_sort_order_id on projects p ... Index Cond: (is_published = true)`, внутренний `Limit` без отдельной сортировки; время выполнения 0,987 мс. Временная БД после замера удалена, локальная `MySite` не пострадала. В `pg_indexes` для `projects` остались только `pk_projects` и новый композитный индекс.
+6. **CI.** `frontend.yml` дополнительно запускается на `backend/docs/openapi.json`; проверки генерации и `git diff --exit-code` не ослаблены. Job поднимает PostgreSQL 18.6, ставит .NET, накатывает миграции, сеет `site-content.json` и фикстуру, запускает API на 5054 и прогоняет Playwright data-path без skip; `E2E_SKIP_DATA_PATH=1` — явный локальный opt-out. Проверка расхождения: после изменения только OpenAPI `git diff --exit-code -- frontend/packages/api-client` вернул 1; после синхронной генерации — 0.
+7. **Тесты чтения.** Добавлены `ContentServiceTests`, `ContentControllerTests` (400 на неверную локаль/курсор/неположительный `pageSize`, default 20, границы 1/100, превышение max → cap 100, 200 с пустой выдачей), `ContentRepositoryTests` и `ContentPaginationTests` на настоящем PostgreSQL. Отрицательный и нулевой `pageSize` явно закреплены как 400 и описаны в XML-комментариях контроллера, OpenAPI и `ARCHITECTURE.md`.
+8. **Correlation id.** Принимается только одно значение длиной 1–64 из `[A-Za-z0-9._-]`, иначе генерируется GUID; очищенное значение одно и то же в заголовке ответа и scope лога, отвергнутое сырое значение не логируется. Тесты на корректный id, 64/65, пустой, управляющие/недопустимые символы, несколько заголовков, отсутствие заголовка и исключение в pipeline.
+
+Внутреннее code-review (2 параллельных ревьюера): исправлены найденные ими пустой сегмент курсора (`2024:7:<guid>:` теперь 400), размещение unit-тестов контроллера/middleware в Integration-проекте (перенесены в UnitTests), лишний неиспользуемый `pageSize` в клиентском `GetHomeOptions`. Стилистические дубли хелперов тестов и подзапроса Title/Summary оценены как непринципиальные; функциональных замечаний не осталось.
+
+### Дословные результаты гейтов
+
+```text
+cd backend; dotnet build MySite.slnx -m:1
+Сборка успешно завершена.
+    Предупреждений: 0
+    Ошибок: 0
+```
+
+```text
+cd backend; dotnet test MySite.slnx
+PASSED  MySite.IntegrationTests.dll
+PASSED  MySite.UnitTests.dll
+PASSED  MySite.ArchitectureTests.dll
+Сводка тестового запуска: Пройден!
+  итог: 139
+  сбой: 0
+  успешно: 139
+  пропущено: 0
+DOTNET_TEST_EXIT=0
+```
+
+Прямой запуск `MySite.UnitTests.dll` после переноса тестов: `Total: 107, Errors: 0, Failed: 0, Skipped: 0`. В solution 139 тестов: 107 unit + 16 architecture + 16 integration (реальный PostgreSQL через Testcontainers).
+
+```text
+cd frontend; pnpm lint        → LINT=0
+cd frontend; pnpm typecheck   → TYPECHECK=0
+cd frontend; pnpm build       → BUILD_EXIT=0
+cd frontend; pnpm test
+Test Files  6 passed (6)
+Tests  24 passed (24)
+Running 10 tests using 6 workers
+10 passed (5.9s)
+PNPM_TEST_EXIT=0
+```
+
+```text
+dotnet ef database update -p src/MySite.Infrastructure.Postgres -s src/MySite.Web
+Applying migration '20261214225301_ProjectPublicOrderIndex'.
+CREATE INDEX ix_projects_is_published_year_sort_order_id ON projects (is_published, year DESC, sort_order, id);
+Done.
+
+dotnet ef migrations list -p src/MySite.Infrastructure.Postgres -s src/MySite.Web
+20261006231005_ContentSchema
+20261214225301_ProjectPublicOrderIndex
+(Pending отсутствует)
+```
+
+```text
+docker compose ps
+mysite_postgres   postgres:18.6-alpine   ...   Up 23 minutes   0.0.0.0:5433->5432/tcp
+docker compose exec -T postgres pg_isready -U postgres -d MySite
+/var/run/postgresql:5432 - accepting connections
+```
+
+### Файлы
+
+Изменены: `.github/workflows/frontend.yml`, `.scratch/code-review-remediation/issues/01-code-review-remediation.md`, `ARCHITECTURE.md`, `backend/content/README.md`, `backend/docs/openapi.json`, `backend/src/MySite.Application/Content/ContentService.cs`, `backend/src/MySite.Application/Content/IContentRepository.cs`, `backend/src/MySite.Application/Content/ProjectCursor.cs`, `backend/src/MySite.Application/Content/Seeding/ContentSeedValidator.cs`, `backend/src/MySite.Infrastructure.Postgres/Migrations/MySiteDbContextModelSnapshot.cs`, `backend/src/MySite.Infrastructure.Postgres/Persistence/Configurations/ProjectConfiguration.cs`, `backend/src/MySite.Infrastructure.Postgres/Persistence/Repositories/ContentRepository.cs`, `backend/src/MySite.Web/Content.http`, `backend/src/MySite.Web/Controllers/ContentController.cs`, `backend/src/MySite.Web/Middleware/CorrelationIdMiddleware.cs`, `backend/src/MySite.Web/Seeding/SeedCommand.cs`, `backend/tests/MySite.UnitTests/Content/Seeding/SeedContentServiceTests.cs`, `backend/tests/MySite.UnitTests/MySite.UnitTests.csproj`, `docs/product.md`, `frontend/apps/web/e2e/fixtures/README.md`, `frontend/apps/web/e2e/page.spec.ts`, `frontend/apps/web/playwright.config.ts`, `frontend/apps/web/src/_pages/home/api/get-home-content.ts`, `frontend/packages/api-client/src/generated/openapi.d.ts`, `frontend/packages/api-client/src/index.ts`.
+
+Созданы: `backend/src/MySite.Application/Content/ProjectListItem.cs`, `backend/src/MySite.Infrastructure.Postgres/Migrations/20261214225301_ProjectPublicOrderIndex.cs`, `backend/src/MySite.Infrastructure.Postgres/Migrations/20261214225301_ProjectPublicOrderIndex.Designer.cs`, `backend/tests/MySite.IntegrationTests/ContentPaginationTests.cs`, `backend/tests/MySite.IntegrationTests/ContentRepositoryTests.cs`, `backend/tests/MySite.IntegrationTests/ContentTestData.cs`, `backend/tests/MySite.UnitTests/Content/ContentServiceTests.cs`, `backend/tests/MySite.UnitTests/Content/ProjectCursorTests.cs`, `backend/tests/MySite.UnitTests/Web/ContentControllerTests.cs`, `backend/tests/MySite.UnitTests/Web/Middleware/CorrelationIdMiddlewareTests.cs`, `backend/tests/MySite.UnitTests/Web/Seeding/SeedCommandTests.cs`, `frontend/apps/web/e2e/fixtures/many-projects.json`, `frontend/apps/web/e2e/global-setup.ts`, `frontend/apps/web/src/_pages/home/api/get-home-content.test.ts`.
+
+Перенесены (не удалены по смыслу): `backend/tests/MySite.IntegrationTests/ContentControllerTests.cs` → `backend/tests/MySite.UnitTests/Web/ContentControllerTests.cs`; `backend/tests/MySite.IntegrationTests/CorrelationIdMiddlewareTests.cs` → `backend/tests/MySite.UnitTests/Web/Middleware/CorrelationIdMiddlewareTests.cs`.
+
+### Что осталось за рамками / для планировщика
+
+- `WORKFLOW.md` не редактировался (правило §10). Нужно обновить: строки 156, 171–174, 210–214 всё ещё говорят, что data-path specs пропускаются в CI и у job нет БД/API — теперь CI поднимает PostgreSQL, миграции, оба seed (плюс Playwright global-setup сеет фикстуру), API на 5054 и запускает E2E; skip только явный `E2E_SKIP_DATA_PATH=1`. В списке проверок фронтенда также стоит отразить, что `frontend.yml` запускается на `backend/docs/openapi.json`. Локальный запуск из WORKFLOW остаётся рабочим без новых ручных шагов благодаря `global-setup.ts`.
+- `docs/standards/facts.md` (строка Database) всё ещё говорит «the schema is one generated migration» — миграций теперь две (`ContentSchema`, `ProjectPublicOrderIndex`); это тоже правит планировщик. `ARCHITECTURE.md`, `backend/content/README.md` и `docs/product.md` обновлены.
+- Изменение формата курсора — намеренное изменение контракта по тикету; старые курсоры `{year}:{id}` теперь дают 400. Других потребителей в репозитории нет. PR #28 не слит — слияние за владельцем.
+
 
