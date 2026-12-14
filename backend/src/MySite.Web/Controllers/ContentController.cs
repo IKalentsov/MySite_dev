@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using MySite.Application.Content;
 using MySite.Contracts.Content;
@@ -23,8 +24,11 @@ public sealed class ContentController : ControllerBase
     /// <param name="locale">
     /// The locale to answer in: <c>ru</c> or <c>en</c>. Defaults to <c>ru</c>.
     /// </param>
-    /// <param name="cursor">Keyset cursor for projects pagination (format: <c>{year}:{id}</c>).</param>
-    /// <param name="pageSize">Number of projects per page (default 20, max 100).</param>
+    /// <param name="cursor">Keyset cursor for projects pagination (format: <c>{year}:{sortOrder}:{id}</c>).</param>
+    /// <param name="pageSize">
+    /// Number of projects per page: 1 to 100; omitted uses 20. Values above 100 are capped at 100;
+    /// an explicit zero or negative value answers 400.
+    /// </param>
     /// <param name="cancellationToken">Cancels the read when the caller disconnects.</param>
     /// <response code="200">The home page content.</response>
     /// <response code="400">Invalid locale or pagination parameters.</response>
@@ -34,7 +38,7 @@ public sealed class ContentController : ControllerBase
     public async Task<ActionResult<HomeResponse>> GetHome(
         [FromQuery] string? locale,
         [FromQuery] string? cursor,
-        [FromQuery] int pageSize,
+        [FromQuery] int? pageSize,
         CancellationToken cancellationToken)
     {
         if (!TryResolveLocale(locale, out var resolved))
@@ -47,7 +51,12 @@ public sealed class ContentController : ControllerBase
             return InvalidCursor(cursor);
         }
 
-        return Ok(await _content.GetHomeAsync(resolved, parsed, pageSize, cancellationToken));
+        if (pageSize is <= 0)
+        {
+            return InvalidPageSize(pageSize.Value);
+        }
+
+        return Ok(await _content.GetHomeAsync(resolved, parsed, pageSize ?? 0, cancellationToken));
     }
 
     /// <summary>Returns the owner's "about me" text.</summary>
@@ -79,8 +88,11 @@ public sealed class ContentController : ControllerBase
     /// The locale to answer in: <c>ru</c> or <c>en</c>. Defaults to <c>ru</c>. A project whose text
     /// is missing in the requested locale falls back to the default locale's text.
     /// </param>
-    /// <param name="cursor">Keyset cursor for pagination (format: <c>{year}:{id}</c>).</param>
-    /// <param name="pageSize">Number of projects per page (default 20, max 100).</param>
+    /// <param name="cursor">Keyset cursor for pagination (format: <c>{year}:{sortOrder}:{id}</c>).</param>
+    /// <param name="pageSize">
+    /// Number of projects per page: 1 to 100; omitted uses 20. Values above 100 are capped at 100;
+    /// an explicit zero or negative value answers 400.
+    /// </param>
     /// <param name="cancellationToken">Cancels the read when the caller disconnects.</param>
     /// <response code="200">The paginated projects list.</response>
     /// <response code="400">Invalid locale or pagination parameters.</response>
@@ -90,7 +102,7 @@ public sealed class ContentController : ControllerBase
     public async Task<ActionResult<PaginatedProjectsResponse>> GetProjects(
         [FromQuery] string? locale,
         [FromQuery] string? cursor,
-        [FromQuery] int pageSize,
+        [FromQuery] int? pageSize,
         CancellationToken cancellationToken)
     {
         if (!TryResolveLocale(locale, out var resolved))
@@ -103,7 +115,12 @@ public sealed class ContentController : ControllerBase
             return InvalidCursor(cursor);
         }
 
-        return Ok(await _content.GetProjectsAsync(resolved, parsed, pageSize, cancellationToken));
+        if (pageSize is <= 0)
+        {
+            return InvalidPageSize(pageSize.Value);
+        }
+
+        return Ok(await _content.GetProjectsAsync(resolved, parsed, pageSize ?? 0, cancellationToken));
     }
 
     private static bool TryResolveLocale(string? value, out Locale locale)
@@ -150,7 +167,16 @@ public sealed class ContentController : ControllerBase
     {
         ModelState.AddModelError(
             nameof(cursor),
-            $"Invalid cursor '{cursor}'. Expected format: {{year}}:{{id}}.");
+            $"Invalid cursor '{cursor}'. Expected format: {{year}}:{{sortOrder}}:{{id}}.");
+
+        return ValidationProblem(ModelState);
+    }
+
+    private ActionResult InvalidPageSize(int pageSize)
+    {
+        ModelState.AddModelError(
+            nameof(pageSize),
+            $"pageSize must be at least 1; values above 100 are capped at 100. Got {pageSize.ToString(CultureInfo.InvariantCulture)}.");
 
         return ValidationProblem(ModelState);
     }

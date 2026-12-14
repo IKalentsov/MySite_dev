@@ -13,6 +13,12 @@ internal sealed record SeedValidation(IReadOnlyList<string> Errors, IReadOnlyLis
 /// <summary>Pure validation of a parsed content file. No I/O, no clock, no database.</summary>
 internal static class ContentSeedValidator
 {
+    private const int MaxHeadlineLength = 200;
+    private const int MaxTitleLength = 200;
+    private const int MaxSummaryLength = 500;
+    private const int MaxLinkLength = 500;
+    private const int MaxStackItemLength = 100;
+
     private static readonly string[] SupportedLocales = Locale.All.Select(l => l.Value).ToArray();
 
     /// <summary>Validates the parsed content file against all rules from ADR-0007.</summary>
@@ -60,6 +66,12 @@ internal static class ContentSeedValidator
         {
             if (Locale.TryParse(kvp.Key, out var locale) && locale is not null)
             {
+                if (kvp.Value is null)
+                {
+                    errors.Add($"The profile translation for locale '{locale.Value}' is null.");
+                    continue;
+                }
+
                 ValidateProfileText(locale.Value, kvp.Value.Headline, kvp.Value.About, errors);
             }
         }
@@ -85,6 +97,12 @@ internal static class ContentSeedValidator
             var project = projects[i];
             var index = i + 1;
 
+            if (project is null)
+            {
+                errors.Add($"Project {index.ToString(CultureInfo.InvariantCulture)} is null.");
+                continue;
+            }
+
             if (string.IsNullOrWhiteSpace(project.Link))
             {
                 errors.Add(
@@ -93,6 +111,20 @@ internal static class ContentSeedValidator
             }
 
             var link = project.Link;
+
+            if (link.Length > MaxLinkLength)
+            {
+                errors.Add(
+                    $"The link of project {index.ToString(CultureInfo.InvariantCulture)} exceeds the maximum length of {MaxLinkLength.ToString(CultureInfo.InvariantCulture)} characters.");
+                continue;
+            }
+
+            if (!IsHttpLink(link))
+            {
+                errors.Add(
+                    $"The project link '{link}' must be an absolute URI with the http or https scheme.");
+                continue;
+            }
 
             if (!seenLinks.Add(link))
             {
@@ -130,6 +162,12 @@ internal static class ContentSeedValidator
         {
             if (Locale.TryParse(kvp.Key, out var locale) && locale is not null)
             {
+                if (kvp.Value is null)
+                {
+                    errors.Add($"The project at '{link}' has a null translation for locale '{locale.Value}'.");
+                    continue;
+                }
+
                 ValidateProjectText(link, locale.Value, kvp.Value.Title, kvp.Value.Summary, errors);
             }
         }
@@ -148,6 +186,13 @@ internal static class ContentSeedValidator
                 {
                     errors.Add(
                         $"The project at '{link}' has an empty stack item at position {j.ToString(CultureInfo.InvariantCulture)}.");
+                    continue;
+                }
+
+                if (stack[j].Length > MaxStackItemLength)
+                {
+                    errors.Add(
+                        $"The project at '{link}' has a stack item at position {j.ToString(CultureInfo.InvariantCulture)} longer than the maximum length of {MaxStackItemLength.ToString(CultureInfo.InvariantCulture)} characters.");
                 }
             }
         }
@@ -171,6 +216,11 @@ internal static class ContentSeedValidator
         {
             errors.Add($"The profile's {locale} headline is empty.");
         }
+        else if (headline.Length > MaxHeadlineLength)
+        {
+            errors.Add(
+                $"The profile's {locale} headline exceeds the maximum length of {MaxHeadlineLength.ToString(CultureInfo.InvariantCulture)} characters.");
+        }
 
         if (string.IsNullOrWhiteSpace(about))
         {
@@ -185,12 +235,27 @@ internal static class ContentSeedValidator
         {
             errors.Add($"The project at '{link}' has an empty title for locale '{locale}'.");
         }
+        else if (title.Length > MaxTitleLength)
+        {
+            errors.Add(
+                $"The project at '{link}' has a title for locale '{locale}' longer than the maximum length of {MaxTitleLength.ToString(CultureInfo.InvariantCulture)} characters.");
+        }
 
         if (string.IsNullOrWhiteSpace(summary))
         {
             errors.Add($"The project at '{link}' has an empty summary for locale '{locale}'.");
         }
+        else if (summary.Length > MaxSummaryLength)
+        {
+            errors.Add(
+                $"The project at '{link}' has a summary for locale '{locale}' longer than the maximum length of {MaxSummaryLength.ToString(CultureInfo.InvariantCulture)} characters.");
+        }
     }
+
+    private static bool IsHttpLink(string link) =>
+        Uri.TryCreate(link, UriKind.Absolute, out var uri)
+        && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
+            || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
 
     private static bool HasLocale<T>(Dictionary<string, T> translations, Locale target)
     {

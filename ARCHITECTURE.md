@@ -47,7 +47,7 @@ backend/
 │   └── MySite.Web/                       controllers, DI composition, appsettings
 └── tests/
     ├── MySite.UnitTests/          domain rules, the seed pipeline, the locale fallback
-    ├── MySite.IntegrationTests/   the seed command against a real PostgreSQL container
+    ├── MySite.IntegrationTests/   the seed and content read paths against a real PostgreSQL container
     ├── MySite.ArchitectureTests/  dependency direction and naming rules, as executable checks
     └── MySite.ArchitectureTests.NegativeFixture/  deliberately broken assembly the rules must reject
 ```
@@ -135,8 +135,10 @@ apps/web/src/app → _pages → widgets → features → entities → shared
   boundary policy enforces it, so no component reaches the client directly. The base URL is
   `API_BASE_URL`, `http://localhost:5054` by default.
 - One screen, one data boundary: `_pages/home/api/get-home-content.ts` calls `getHome` from the
-  client and returns `{ profile, projects }`, where the page's projects are the `items` of the API's
-  paginated response. The route renders the screen and the data path stays server-side
+  client and returns `{ profile, projects }`. The API pages projects by cursor; the data function
+  follows `nextCursor` until `hasMore` is false and returns the complete list, so the view never
+  shows a silently shortened page. `getHome` accepts the optional `cursor` and `pageSize` query
+  options. The route renders the screen and the data path stays server-side
   (`cache: "no-store"`, no query library). `home-page.tsx` is the thin asynchronous Server
   Component; `home-page-view.tsx` is the synchronous view on props. There is no error flag in
   `HomeContent`: a missing profile or an empty project list makes the view partial (an inline note
@@ -193,17 +195,25 @@ The public side is one controller. `ContentController` serves `GET /api/v1/home`
 project page in one response — plus `GET /api/v1/profile` and `GET /api/v1/projects` separately.
 Every endpoint takes an explicit `locale` query parameter: `ru` by default, `en` when asked for, and
 a 400 listing the supported values for anything else. The project-bearing endpoints take a keyset
-`cursor` (`{year}:{id}`) and a `pageSize` (default 20, capped at 100); projects are ordered by
-`year`, then `id`, both descending. Responses are `MySite.Contracts` records, so no domain type
-reaches the wire, and a project with no text in any locale is left out rather than rendered empty.
+`cursor` (`{year}:{sortOrder}:{id}`) and a `pageSize` (default 20; 1 to 100, above 100 capped at
+100, an explicit zero or negative value is a 400). Projects are ordered by `year` descending, then
+`sortOrder` ascending, then `id` ascending; the cursor continues after all three keys. Responses
+are `MySite.Contracts` records, so no domain type reaches the wire, and a project with no text in
+the requested locale or the default one is left out rather than rendered empty.
 `HomeResponse` is `{ profile, projects }`; `profile` is `null` when none exists, and an empty
 project list is a normal 200. `projects` is `PaginatedProjectsResponse { items, nextCursor, hasMore }`.
-A malformed cursor is a 400. The cursor is the last row read from the database page, not the last
-item shown: a hidden untranslated row must not make the next page repeat or skip rows. The wire
-format is owned by `ProjectCursor` in `Application`.
+A malformed cursor is a 400. A project with no text in the requested locale and none in the default
+one is filtered out in SQL before the limit and the order are applied, so `hasMore`, `nextCursor`
+and the page length describe projects that are actually shown. The cursor carries every sort key —
+`{year}:{sortOrder}:{id}` — and points at the last shown project; the repository's keyset filter
+continues after all three keys. The wire format is owned by `ProjectCursor` in `Application`. The
+`pageSize` contract is explicit: omitted uses 20, 1 to 100 is used as is, values above 100 are
+capped at 100, and an explicit zero or negative value is a 400.
 
-Every response carries an `X-Correlation-Id`, taken from the request when the caller sent one and
-generated otherwise, and every error is an RFC 7807 problem document. `/health/live` answers
+Every response carries an `X-Correlation-Id`: a single inbound value of 1 to 64 characters from
+`[A-Za-z0-9._-]` is kept; an empty, too long, unsafe or multiple header value is replaced with a
+generated GUID, and only the resolved value reaches the response and the log scope. Every error is
+an RFC 7807 problem document. `/health/live` answers
 whether the process is up; `/health/ready` answers whether the database can be reached — through
 `IDatabaseProbe`, which `Application` declares and `Infrastructure.Postgres` implements, so `Web`
 never touches the context.
@@ -223,10 +233,12 @@ in a translation table while everything language-independent stays in the main t
 | `project_stack_items` | A project's technologies, one row each, ordered by `position` |
 
 Reads go through `IContentRepository`, which the Application layer owns and the Postgres project
-implements. Every read is untracked, and the locale is resolved by `TranslationFor(locale)` on the
-entity: the requested locale first, the default locale's text second, nothing third. The response
-echoes the locale it actually served; the UI falls back silently and does not label a translation
-as missing.
+implements. Every read is untracked. The profile read resolves its text through
+`OwnerProfile.TranslationFor(locale)`; the project read projects in SQL straight to the response —
+the requested locale's text first, the default locale's text second, projects with neither left
+out — and takes only the chosen translation and the stack ordered by position, without collection
+`Include`s. The response echoes the locale it actually served; the UI falls back silently and does
+not label a translation as missing.
 
 The content itself lives in `backend/content/site-content.json` and reaches the tables through the
 seed command, never through a migration and never through the API: content is data of the product,
@@ -234,35 +246,47 @@ so it is edited as a reviewed file and written by a command that converges on re
 the file omits is the deliberate "untranslated" state — no row is written, and `TranslationFor`
 answers with the default language's text. `backend/content/README.md` documents the file's shape.
 
-The schema is created by the project's only migration, generated with `dotnet ef migrations add`.
+The schema is created by generated migrations: the initial `ContentSchema`, and
+`ProjectPublicOrderIndex`, which replaces the separate `is_published` and `sort_order` indexes with
+one composite index — `is_published`, then `year DESC`, `sort_order ASC`, `id ASC` — that serves the
+public filter and the whole final ordering.
 
 ## Testing
 
 Three levels, one project each. The unit project holds the domain rules, the seed pipeline
-(`SeedContentService` against a substituted writer), the locale fallback and the shipped content
+(`SeedContentService` against a substituted writer), the cursor format, the content service's page
+and cursor decisions against a recording repository, the locale fallback and the shipped content
 file. The integration project seeds through `SeedContentService` and `ContentSeedWriter` against a
-real PostgreSQL container started by Testcontainers, and checks convergence on a rerun. The
-architecture project turns the dependency direction above into executable checks.
+real PostgreSQL container started by Testcontainers, checks convergence on a rerun, and covers the
+content read path there: ordering, locale fallback, projection, filtering before paging and full
+cursor walks. It also checks the controller's HTTP contract (400 validation results, page-size
+default and cap) with the real use case, and the correlation-id middleware. The architecture
+project turns the dependency direction above into executable checks.
 
 | Level | Project | What it checks |
 |---|---|---|
 | Unit | `MySite.UnitTests` | Domain rules, the seed validator and parser, the locale fallback and the shipped content file |
-| Integration | `MySite.IntegrationTests` | The seed path against a real PostgreSQL database, as the rules require — an in-memory provider is not a substitute |
+| Integration | `MySite.IntegrationTests` | The seed and content read paths against a real PostgreSQL database, the controller's response contract and the correlation-id middleware |
 | Architecture | `MySite.ArchitectureTests` | The dependency direction above, the ban on `async void` and the naming conventions |
 
 The rules say a boundary without an executable check is a wish, so the architecture project is what
 makes the direction in this document enforceable instead of advisory. Every rule is also applied to
 `MySite.ArchitectureTests.NegativeFixture` — a deliberately broken assembly that must fail it —
-because a check that has never been seen to fail is not a check. The integration project
-deliberately covers the seed path only; HTTP integration through `WebApplicationFactory` is not part
-of this contour.
+because a check that has never been seen to fail is not a check. The integration project covers the
+seed and content read paths against real PostgreSQL and calls the controller directly with the real
+use case; a full HTTP host through `WebApplicationFactory` is not part of this contour.
 
 The frontend's test contour is installed: Vitest 5.0.3 with React
 Testing Library and MSW in `apps/web`, and Playwright 1.63.0 in `apps/web/e2e`. Component tests cover
-the synchronous view and the route's loading and error files, MSW covers the API client, and Playwright
-drives the server-rendered page against the real local API. The asynchronous Server Component itself is
-tested by no runner, which is why its data path is an end-to-end test. The frontend gates are the
-generated-client diff, lint, typecheck, build, `test` and `test:e2e`.
+the synchronous view and the route's loading and error files; MSW covers the API client and the
+server-side cursor walk (including 20 + 1 and 20 + 20 + 1 pages); and Playwright drives the
+server-rendered page against the real API and database. The CI frontend job starts PostgreSQL, runs
+the migrations, seeds the shipped content plus the 19-project pagination fixture, starts the API
+and runs the data-path specs without a skip, so the project beyond the first page is checked
+through Next.js → API → PostgreSQL. `E2E_SKIP_DATA_PATH=1` is the explicit local opt-out for the
+stack-free specs. The asynchronous Server Component itself is tested by no runner, which is why its
+data path is an end-to-end test. The frontend gates are the generated-client diff, lint, typecheck,
+build, `test` and `test:e2e`.
 
 ## Known deviations from the harness rules
 
@@ -277,14 +301,6 @@ Live findings about the system. A resolved finding leaves the list rather than b
 Product scope and directions are in [`docs/product.md`](docs/product.md); the reasons behind
 accepted decisions are in [`docs/adr/`](docs/adr/).
 
-- **A page can be shorter than `pageSize`.** A project with no text in the requested locale and
-  none in the default one is dropped after the page has been read, so the page size and `hasMore`
-  describe stored rows rather than shown ones. Moving that filter into the query would close it.
-- **`Project.SortOrder` has no effect on the public order.** The content guide requires
-  `sortOrder` and calls it the position inside a year, and the value is stored and indexed, but
-  `ContentRepository.GetPublishedProjectsAsync` orders only by `year` then `id`, both descending.
-  Either the query should use `sortOrder`, or the field and its contract should be removed; today
-  projects in one year appear in identifier order.
 - **Server-only is a convention, not a compiler guard.** `_pages/home/api/get-home-content.ts` is an
   ordinary module and no `server-only` package marks it. ESLint keeps `@mysite/api-client` inside
   the `pages` layer, but it does not make a client import of the data function fail the build.

@@ -23,7 +23,7 @@
           {
             "name": "cursor",
             "in": "query",
-            "description": "Keyset cursor for projects pagination (format: `{year}:{id}`).",
+            "description": "Keyset cursor for projects pagination (format: `{year}:{sortOrder}:{id}`).",
             "schema": {
               "type": "string"
             }
@@ -31,7 +31,7 @@
           {
             "name": "pageSize",
             "in": "query",
-            "description": "Number of projects per page (default 20, max 100).",
+            "description": "Number of projects per page: 1 to 100; omitted uses 20. Values above 100 are capped at 100;\nan explicit zero or negative value answers 400.",
             "schema": {
               "pattern": "^-?(?:0|[1-9]\\d*)$",
               "type": [
@@ -164,7 +164,7 @@
           {
             "name": "cursor",
             "in": "query",
-            "description": "Keyset cursor for pagination (format: `{year}:{id}`).",
+            "description": "Keyset cursor for pagination (format: `{year}:{sortOrder}:{id}`).",
             "schema": {
               "type": "string"
             }
@@ -172,7 +172,7 @@
           {
             "name": "pageSize",
             "in": "query",
-            "description": "Number of projects per page (default 20, max 100).",
+            "description": "Number of projects per page: 1 to 100; omitted uses 20. Values above 100 are capped at 100;\nan explicit zero or negative value answers 400.",
             "schema": {
               "pattern": "^-?(?:0|[1-9]\\d*)$",
               "type": [

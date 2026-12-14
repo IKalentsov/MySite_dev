@@ -314,4 +314,153 @@ public sealed class SeedContentServiceTests
 
         Assert.Contains(projects, p => p.Stack.Count > 0);
     }
+
+    [Fact]
+    public async Task RejectsNullProfileTranslation()
+    {
+        var json = Mutate(doc => doc["profile"]!["translations"]!["ru"] = null);
+        var (result, writer) = await RunAsync(json);
+
+        Assert.Equal(SeedContentStatus.Invalid, result.Status);
+        Assert.Contains(result.Errors, e => e.Contains("profile", StringComparison.OrdinalIgnoreCase)
+            && e.Contains("null", StringComparison.OrdinalIgnoreCase));
+        await AssertNotWrittenAsync(writer);
+    }
+
+    [Fact]
+    public async Task RejectsNullProject()
+    {
+        var json = Mutate(doc => doc["projects"]![0] = null);
+        var (result, writer) = await RunAsync(json);
+
+        Assert.Equal(SeedContentStatus.Invalid, result.Status);
+        Assert.Contains(result.Errors, e => e.Contains("Project 1", StringComparison.Ordinal)
+            && e.Contains("null", StringComparison.OrdinalIgnoreCase));
+        await AssertNotWrittenAsync(writer);
+    }
+
+    [Fact]
+    public async Task RejectsNullProjectTranslation()
+    {
+        var json = Mutate(doc => doc["projects"]![0]!["translations"]!["ru"] = null);
+        var (result, writer) = await RunAsync(json);
+
+        Assert.Equal(SeedContentStatus.Invalid, result.Status);
+        Assert.Contains(result.Errors, e => e.Contains("null translation", StringComparison.OrdinalIgnoreCase));
+        await AssertNotWrittenAsync(writer);
+    }
+
+    [Fact]
+    public async Task RejectsNullStackItem()
+    {
+        var json = Mutate(doc => doc["projects"]![0]!["stack"]![1] = null);
+        var (result, writer) = await RunAsync(json);
+
+        Assert.Equal(SeedContentStatus.Invalid, result.Status);
+        Assert.Contains(result.Errors, e => e.Contains("stack item", StringComparison.OrdinalIgnoreCase));
+        await AssertNotWrittenAsync(writer);
+    }
+
+    [Theory]
+    [InlineData("headline", 200)]
+    [InlineData("title", 200)]
+    [InlineData("summary", 500)]
+    [InlineData("link", 500)]
+    [InlineData("stack", 100)]
+    public async Task AcceptsValueAtTheDeclaredLimit(string field, int limit)
+    {
+        var writer = Substitute.For<IContentSeedWriter>();
+        writer.SeedAsync(Arg.Any<ContentSeedPlan>(), Arg.Any<CancellationToken>())
+            .Returns(new ContentSeedOutcome(true, false, 1, 0, 0, Array.Empty<string>()));
+        var service = new SeedContentService(writer);
+
+        var result = await service.SeedAsync(ValueOfLength(field, limit), TestContext.Current.CancellationToken);
+
+        Assert.Equal(SeedContentStatus.Seeded, result.Status);
+        Assert.Empty(result.Errors);
+        await writer.Received(1).SeedAsync(Arg.Any<ContentSeedPlan>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("headline", 200)]
+    [InlineData("title", 200)]
+    [InlineData("summary", 500)]
+    [InlineData("link", 500)]
+    [InlineData("stack", 100)]
+    public async Task RejectsValueOneCharacterOverTheDeclaredLimit(string field, int limit)
+    {
+        var (result, writer) = await RunAsync(ValueOfLength(field, limit + 1));
+
+        Assert.Equal(SeedContentStatus.Invalid, result.Status);
+        Assert.Contains(result.Errors, e => e.Contains("maximum length", StringComparison.OrdinalIgnoreCase));
+        await AssertNotWrittenAsync(writer);
+    }
+
+    [Theory]
+    [InlineData("ftp://example.com/one")]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("mailto:owner@example.com")]
+    [InlineData("/relative/path")]
+    [InlineData("example.com/one")]
+    public async Task RejectsLinkWithoutHttpScheme(string link)
+    {
+        var json = Mutate(doc => doc["projects"]![0]!["link"] = link);
+        var (result, writer) = await RunAsync(json);
+
+        Assert.Equal(SeedContentStatus.Invalid, result.Status);
+        Assert.Contains(result.Errors, e => e.Contains("http or https", StringComparison.OrdinalIgnoreCase));
+        await AssertNotWrittenAsync(writer);
+    }
+
+    private static string Mutate(Action<JsonObject> mutate)
+    {
+        var doc = (JsonObject)JsonNode.Parse(ValidContent)!;
+        mutate(doc);
+        return doc.ToJsonString();
+    }
+
+    private static string ValueOfLength(string field, int length)
+    {
+        var value = string.Equals(field, "link", StringComparison.Ordinal)
+            ? "https://example.com/" + new string('a', length - "https://example.com/".Length)
+            : new string('x', length);
+
+        return Mutate(doc =>
+        {
+            var project = doc["projects"]![0]!;
+            switch (field)
+            {
+                case "headline":
+                    doc["profile"]!["translations"]!["ru"]!["headline"] = value;
+                    break;
+                case "title":
+                    project["translations"]!["ru"]!["title"] = value;
+                    break;
+                case "summary":
+                    project["translations"]!["ru"]!["summary"] = value;
+                    break;
+                case "link":
+                    project["link"] = value;
+                    break;
+                case "stack":
+                    project["stack"]![0] = value;
+                    break;
+                default:
+                    throw new InvalidOperationException($"Unknown field '{field}'.");
+            }
+        });
+    }
+
+    private static async Task<(SeedContentResult Result, IContentSeedWriter Writer)> RunAsync(string json)
+    {
+        var writer = Substitute.For<IContentSeedWriter>();
+        var service = new SeedContentService(writer);
+
+        var result = await service.SeedAsync(json, TestContext.Current.CancellationToken);
+
+        return (result, writer);
+    }
+
+    private static async Task AssertNotWrittenAsync(IContentSeedWriter writer) =>
+        await writer.DidNotReceiveWithAnyArgs().SeedAsync(Arg.Any<ContentSeedPlan>(), Arg.Any<CancellationToken>());
 }

@@ -5,19 +5,21 @@ import { expect, test } from "@playwright/test";
  * must show the seeded content, drop unpublished projects, fall back to Russian where
  * the English translation is missing (ADR-0005) and switch locale through the URL.
  * Prerequisites: `pnpm build`, a running API on :5054 and the seeded database
- * (ticket 08); the exact commands are in WORKFLOW.md.
+ * (ticket 08); the exact commands are in WORKFLOW.md. The pagination spec also needs the
+ * fixture file `e2e/fixtures/many-projects.json` seeded into the same database; see the
+ * fixture's README. Set `E2E_SKIP_DATA_PATH=1` to run the stack-free specs only.
  */
 const publishedProjects = ["DirectoryService", "MySite", "Harness"];
 
 /**
- * The data path needs the seeded database and the API on :5054, which the CI job has
- * neither of (ticket 20 kept CI on the stack-free smoke path). The smoke, responsive
- * and theme specs run everywhere.
+ * The data path needs the seeded database and the API on :5054, which CI now provides.
+ * The skip is an explicit local opt-out for running only the stack-free specs. The smoke,
+ * responsive and theme specs run everywhere.
  */
 const skipWithoutLocalStack = () =>
   test.skip(
-    Boolean(process.env.CI),
-    "The data path needs the local API and database: see WORKFLOW.md, End-to-end tests.",
+    process.env.E2E_SKIP_DATA_PATH === "1",
+    "The data path needs the API and database: see WORKFLOW.md, End-to-end tests.",
   );
 
 test.describe("home page /ru", () => {
@@ -74,6 +76,20 @@ test.describe("home page /en", () => {
 
     await expect(page.locator("body")).not.toContainText("Keycloak");
     await expect(page.getByRole("link", { name: /^Open project: Placeholder: MySite/ })).toBeVisible();
+  });
+});
+
+test.describe("home page projects beyond the first page", () => {
+  test("shows the projects from the later API pages without duplicates", async ({ page }) => {
+    skipWithoutLocalStack();
+
+    await page.goto("/ru");
+
+    // The fixture adds 19 projects to the three published seed projects. The default page is
+    // 20, so the page must follow the cursor to show project 18 and 19 as well.
+    await expect(page.getByRole("heading", { level: 3, name: "E2E: проект 19" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 3, name: "E2E: проект 18" })).toBeVisible();
+    await expect(page.getByRole("article")).toHaveCount(22);
   });
 });
 

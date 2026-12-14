@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MySite.Application.Content;
+using MySite.Contracts.Content;
 using MySite.Domain.Content;
 
 namespace MySite.Infrastructure.Postgres.Persistence.Repositories;
@@ -22,32 +23,58 @@ public class ContentRepository : IContentRepository
             .FirstOrDefaultAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<Project>> GetPublishedProjectsAsync(
-        ProjectCursor? cursor, int pageSize, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ProjectListItem>> GetPublishedProjectsAsync(
+        Locale locale, ProjectCursor? cursor, int pageSize, CancellationToken cancellationToken)
     {
         var query = _context.Projects
             .AsNoTracking()
-            .Include(project => project.Translations)
-            .Include(project => project.Stack)
-            .Where(project => project.IsPublished);
+            .Where(project => project.IsPublished)
+            .Where(project => project.Translations.Any(
+                translation => translation.Locale == locale || translation.Locale == Locale.Default));
 
-        // Keyset filter: (year DESC, id DESC). The cursor is the last row the caller has seen.
+        // Keyset filter for the public order (year DESC, sort_order ASC, id ASC). The cursor carries
+        // all three keys, so each further page starts immediately after the last shown project.
         if (cursor is not null)
         {
             var cursorYear = cursor.Year;
+            var cursorSortOrder = cursor.SortOrder;
             var cursorId = cursor.Id;
 
             query = query.Where(
                 project =>
                     (project.Year < cursorYear)
-                    || (project.Year == cursorYear && project.Id < cursorId));
+                    || (project.Year == cursorYear && project.SortOrder > cursorSortOrder)
+                    || (project.Year == cursorYear
+                        && project.SortOrder == cursorSortOrder
+                        && project.Id > cursorId));
         }
 
-        // Fetch one extra to determine hasMore.
+        // Project in SQL: only the chosen translation, the ordered stack and the keyset keys are
+        // selected. Fetching one extra row lets the caller tell whether a further page exists.
         var projects = await query
             .OrderByDescending(project => project.Year)
-            .ThenByDescending(project => project.Id)
+            .ThenBy(project => project.SortOrder)
+            .ThenBy(project => project.Id)
             .Take(pageSize + 1)
+            .Select(project => new ProjectListItem(
+                new ProjectResponse(
+                    project.Translations
+                        .Where(translation => translation.Locale == locale || translation.Locale == Locale.Default)
+                        .OrderBy(translation => translation.Locale == locale ? 0 : 1)
+                        .Select(translation => translation.Title)
+                        .First(),
+                    project.Translations
+                        .Where(translation => translation.Locale == locale || translation.Locale == Locale.Default)
+                        .OrderBy(translation => translation.Locale == locale ? 0 : 1)
+                        .Select(translation => translation.Summary)
+                        .First(),
+                    project.Stack
+                        .OrderBy(item => item.Position)
+                        .Select(item => item.Name)
+                        .ToList(),
+                    project.Link,
+                    project.Year),
+                new ProjectCursor(project.Year, project.SortOrder, project.Id)))
             .ToListAsync(cancellationToken);
 
         return [.. projects];

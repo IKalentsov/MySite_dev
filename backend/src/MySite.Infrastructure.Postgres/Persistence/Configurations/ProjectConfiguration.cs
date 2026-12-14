@@ -30,8 +30,11 @@ public class ProjectConfiguration : IEntityTypeConfiguration<Project>
             .HasForeignKey(item => item.ProjectId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // Every read filters on the first and orders by the second.
-        builder.HasIndex(project => project.IsPublished);
-        builder.HasIndex(project => project.SortOrder);
+        // The public project query filters on the published flag and then orders by year descending,
+        // sort order ascending and id ascending. One composite index serves both the filter and the
+        // whole ORDER BY, so the single-column indexes it replaces would only add write cost.
+        builder
+            .HasIndex(project => new { project.IsPublished, project.Year, project.SortOrder, project.Id })
+            .IsDescending(false, true, false, false);
     }
 }

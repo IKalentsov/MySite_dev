@@ -9,10 +9,16 @@ export type OwnerProfile = components["schemas"]["OwnerProfileResponse"];
 export type Project = components["schemas"]["ProjectResponse"];
 export type HomeResponse = components["schemas"]["HomeResponse"];
 
+/** Options for continuing the projects page. */
+export type GetHomeOptions = {
+  /** The cursor returned by the previous page; omit it for the first page. */
+  cursor?: string;
+};
+
 /** The home page content: the owner's profile, which may be absent, and the published projects. */
-export async function getHome(locale: string): Promise<HomeResponse> {
+export async function getHome(locale: string, options: GetHomeOptions = {}): Promise<HomeResponse> {
   const { data, response, error } = await createApiClient().GET("/api/v1/home", {
-    params: { query: { locale } },
+    params: { query: { locale, cursor: options.cursor } },
     cache: "no-store",
   });
 

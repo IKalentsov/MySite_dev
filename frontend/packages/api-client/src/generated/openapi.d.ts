@@ -17,9 +17,12 @@ export interface paths {
                 query?: {
                     /** @description The locale to answer in: `ru` or `en`. Defaults to `ru`. */
                     locale?: string;
-                    /** @description Keyset cursor for projects pagination (format: `{year}:{id}`). */
+                    /** @description Keyset cursor for projects pagination (format: `{year}:{sortOrder}:{id}`). */
                     cursor?: string;
-                    /** @description Number of projects per page (default 20, max 100). */
+                    /**
+                     * @description Number of projects per page: 1 to 100; omitted uses 20. Values above 100 are capped at 100;
+                     *     an explicit zero or negative value answers 400.
+                     */
                     pageSize?: number | string;
                 };
                 header?: never;
@@ -132,9 +135,12 @@ export interface paths {
                      *     is missing in the requested locale falls back to the default locale's text.
                      */
                     locale?: string;
-                    /** @description Keyset cursor for pagination (format: `{year}:{id}`). */
+                    /** @description Keyset cursor for pagination (format: `{year}:{sortOrder}:{id}`). */
                     cursor?: string;
-                    /** @description Number of projects per page (default 20, max 100). */
+                    /**
+                     * @description Number of projects per page: 1 to 100; omitted uses 20. Values above 100 are capped at 100;
+                     *     an explicit zero or negative value answers 400.
+                     */
                     pageSize?: number | string;
                 };
                 header?: never;

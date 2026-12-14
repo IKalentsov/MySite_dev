@@ -56,15 +56,17 @@ failure).
 | `profile.translations.<locale>.headline` | yes | non-empty, at most 200 characters |
 | `profile.translations.<locale>.about` | yes | non-empty |
 | `projects` | no | the list of projects. A missing or empty list is accepted: the profile is still seeded and no project is touched |
-| `projects[].link` | yes | the project's identity — a link to the repository or the demo; unique within the file, at most 500 characters |
+| `projects[].link` | yes | the project's identity — an absolute URL with the `http` or `https` scheme, linking to the repository or the demo; unique within the file, at most 500 characters |
 | `projects[].year` | yes | the year the list is ordered by: newest first |
-| `projects[].sortOrder` | yes | the position inside a year. It is stored and seeded, but the public query currently ignores it — see `ARCHITECTURE.md` (§ Known problems) |
+| `projects[].sortOrder` | yes | the position inside a year: projects of one year are shown in ascending order, so the smaller value comes first |
 | `projects[].isPublished` | yes | `false` keeps the project out of the public list |
 | `projects[].stack` | no | technology names in display order; each non-empty and at most 100 characters |
 | `projects[].translations` | yes | an object keyed by locale; `title` at most 200 characters and `summary` at most 500, both non-empty |
 
-An unknown top-level field is ignored; an unknown locale, a duplicate `link`, a missing `ru` text and
-an empty required field are validation errors and nothing is written.
+An unknown top-level field is ignored; an unknown locale, a duplicate `link`, a missing `ru` text,
+an empty required field, a value longer than its limit, a `link` that is not an absolute `http` or
+`https` URI, a `null` project, translation or stack item are validation errors and nothing is
+written. The exit code is `1` for these errors.
 
 ## Locales
 
