@@ -168,9 +168,21 @@ absent so typed and boundary rules do not reuse stale results. Lefthook looks fo
 config at the Git root, which is the repository root, not `frontend/`; the committed hook therefore
 passes `LEFTHOOK_CONFIG` explicitly instead of relying on `lefthook install`.
 
-CI is `.github/workflows/frontend.yml`. A pull request or a push to `develop` triggers it when
-`frontend/**`, `backend/docs/openapi.json` or the workflow itself changes. With pnpm 12.9.1,
-Node 24.18.0 and .NET SDK 10.0.401 pinned, the job runs
+CI has two independent workflows, and each runs only when its own path filter matches a pull
+request or a push to `develop`:
+
+| Workflow | Runs when the change touches |
+|---|---|
+| `.github/workflows/backend.yml` | `backend/**` or the workflow itself |
+| `.github/workflows/frontend.yml` | `frontend/**`, `backend/docs/openapi.json` or the workflow itself |
+
+A change limited to `docs/`, `.scratch/`, `.dsh/` or the root Markdown files triggers neither.
+The generated schema `backend/docs/openapi.json` is the one deliberate overlap: the backend
+workflow checks that it matches the backend, and the frontend workflow checks that the committed
+client types were regenerated from it.
+
+In `.github/workflows/frontend.yml`, with pnpm 12.9.1, Node 24.18.0 and .NET SDK 10.0.401
+pinned, the job runs
 `pnpm install --frozen-lockfile` → `pnpm --filter @mysite/api-client generate` → `git diff
 --exit-code -- frontend/packages/api-client` → `pnpm lint` → `pnpm typecheck` → `pnpm build` →
 install Chromium → `pnpm --filter @mysite/web test`.
