@@ -1,7 +1,7 @@
 # 01 — Запускать CI только для pull request
 
 Type: task
-Status: ready-for-agent
+Status: claimed
 
 ## Как работать с этой задачей
 
