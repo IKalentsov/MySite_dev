@@ -1,7 +1,7 @@
 # 01 — Запускать CI только для pull request
 
 Type: task
-Status: claimed
+Status: resolved
 
 ## Как работать с этой задачей
 
@@ -84,3 +84,43 @@ Status: claimed
 - Прямой push в `develop` и `master` запрещён и технически закрыт настройками GitHub. Наличие у workflow события `push` не было разрешением нарушать это правило — это была лишняя триггерная конфигурация, которую задача убирает.
 - После слияния pull request отсутствие нового запуска CI — ожидаемое поведение, а не поломка. Проверки конкретного изменения находятся в его pull request; прямой push в защищённые ветви для их запуска не используется.
 - Задача об админке независима. После того как эта задача влита, push любой рабочей ветки без PR также не будет запускать CI; проверки появятся только с PR.
+
+## Answer
+
+### Что сделано
+
+- В `.github/workflows/backend.yml` и `.github/workflows/frontend.yml` единственным событием в `on` осталось `pull_request`; блоки `push` удалены полностью. Существующие PR-фильтры путей и целевых веток, проверки, шаги, версии, `permissions` и `concurrency` не изменены.
+- `WORKFLOW.md` описывает фактическое правило: CI запускается только для pull request (открытие, новые коммиты, повторное открытие), прямой push в `develop` и `master` запрещён и защищён на GitHub, слияние PR не запускает повторную проверку, CD/deploy-workflow в репозитории отсутствует.
+- Новых workflow, CD, тестов, пакетов или изменений кода приложения нет.
+
+### Чем подтверждено
+
+Оба workflow разобраны установленным транзитивно `js-yaml 4.3.2` без добавления зависимостей; результат парсинга и глубокого сравнения с `develop`:
+
+```text
+.github/workflows/backend.yml: YAML OK; events=pull_request; only push trigger removed
+.github/workflows/frontend.yml: YAML OK; events=pull_request; only push trigger removed
+WORKFLOW.md: stale wording absent; pull-request-only, protected-push and no-CD facts present
+```
+
+`git diff --check develop...HEAD` — без замечаний. Код приложения не менялся, поэтому локальные сборка и тесты приложения не запускались.
+
+На PR #35 оба workflow стартовали событием `pull_request` и завершились успешно:
+
+- Backend: status `completed`, conclusion `success`, event `pull_request`, head `55735de1cb6c63f548d48fa2b8b618f3db7ceaf7` — https://github.com/IKalentsov/MySite_dev/actions/runs/49432556975
+- Frontend: status `completed`, conclusion `success`, event `pull_request`, head `55735de1cb6c63f548d48fa2b8b618f3db7ceaf7` — https://github.com/IKalentsov/MySite_dev/actions/runs/49432557065
+
+### Файлы, ветка, коммиты
+
+- Изменены: `.github/workflows/backend.yml`, `.github/workflows/frontend.yml`, `WORKFLOW.md`, `.scratch/ci-on-pull-requests/issues/01-ci-on-pull-requests.md`.
+- Созданных или удалённых файлов в репозитории нет.
+- Ветка: `feature/ci-only-on-pull-request`, создана от свежего `develop` (`dc2cdb7b7381d7d2875ea4b351c0e9dd729c9935`; совпадал с `origin/develop` после `git fetch origin`).
+- Коммит с реализацией: `55735de1cb6c63f548d48fa2b8b618f3db7ceaf7` — `ci: запускать проверки только для pull request`.
+- PR в `develop`: https://github.com/IKalentsov/MySite_dev/pull/35
+
+### Вне объёма и вопросы владельцу
+
+- В тикете указаны ветка `feature/ci-on-pull-requests` и «тот же PR #32», но они уже влиты в `develop` (`0b46072`) и содержали только заведение и уточнение тикета. Чтобы реализация была именно в новой ветке от свежего `develop`, создана ветка `feature/ci-only-on-pull-request` и отдельный PR #35.
+- Код-ревью по стандартам отметило конфликт: `.dsh/AGENT-TASKS.md` §10 относит `WORKFLOW.md` к зоне планера, тогда как тикет прямо требует синхронизировать его описание CI. Правка сделана по прямому требованию тикета; решение о согласовании контракта остаётся за владельцем.
+- Незакоммиченный `frontend/apps/web/AGENTS.md` уже существовал до начала работы, не связан с задачей и не добавлялся в коммиты.
+- Защита ветвей GitHub, внешние хуки, required checks, CD и деплой не изменялись.
