@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using MySite.Application;
 using MySite.Infrastructure.Postgres;
+using Microsoft.Extensions.Options;
+using MySite.Web.Configuration;
 using MySite.Web.Controllers;
 using MySite.Web.HealthChecks;
 
@@ -44,24 +46,33 @@ public static class DependencyInjectionExtension
         // One error shape for the whole API, in the RFC 7807 form.
         services.AddProblemDetails();
 
-        // Sign-in attempts are limited on the server per client address. The limit is a setting so
-        // a test host can raise it for the non-rate-limit scenarios; the default stays strict.
-        var loginAttemptsPerMinute = Math.Max(
-            1, configuration.GetValue<int?>("Admin:LoginAttemptsPerMinute") ?? 10);
+        // Sign-in settings are bound to a typed options object, validated at start-up. The limit
+        // is a setting so a test host can raise it for the non-rate-limit scenarios.
+        services.AddOptions<AdminLoginOptions>()
+            .Bind(configuration.GetSection(AdminLoginOptions.SectionName))
+            .Validate(
+                loginOptions => loginOptions.LoginAttemptsPerMinute >= 1,
+                "Admin:LoginAttemptsPerMinute must be at least 1.")
+            .ValidateOnStart();
 
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.AddPolicy(AdminAuthController.LoginRateLimitPolicy, httpContext =>
-                RateLimitPartition.GetFixedWindowLimiter(
+            {
+                var loginOptions = httpContext.RequestServices
+                    .GetRequiredService<IOptions<AdminLoginOptions>>().Value;
+
+                return RateLimitPartition.GetFixedWindowLimiter(
                     httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions
                     {
-                        PermitLimit = loginAttemptsPerMinute,
+                        PermitLimit = loginOptions.LoginAttemptsPerMinute,
                         Window = TimeSpan.FromMinutes(1),
                         QueueLimit = 0,
                         AutoReplenishment = true
-                    }));
+                    });
+            });
             options.OnRejected = async (rejection, cancellationToken) =>
             {
                 var response = rejection.HttpContext.Response;

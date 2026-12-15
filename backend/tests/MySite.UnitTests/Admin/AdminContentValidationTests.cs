@@ -20,7 +20,7 @@ public sealed class AdminContentValidationTests
 
     public AdminContentValidationTests()
     {
-        _service = new AdminContentService(_store, new FixedTimeProvider(Now));
+        _service = new AdminContentService(_store, new FixedTimeProvider(Now), new TestUnitOfWork());
     }
 
     [Fact]
@@ -270,7 +270,7 @@ public sealed class AdminContentValidationTests
     public async Task UnknownProjectIdIsNotFound()
     {
         _store.GetProjectAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<Project?>(null));
+            .Returns(Task.FromResult<AdminProjectResponse?>(null));
 
         var result = await _service.GetProjectAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
 

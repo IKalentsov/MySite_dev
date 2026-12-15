@@ -1,29 +1,17 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
+import { useForm, useWatch, type FieldPath } from "react-hook-form";
 
 import type { AdminProjectResponse } from "@mysite/api-client";
 import { Button } from "@mysite/ui";
 
-import type { ActionResult, AdminProjectValues, FieldErrors } from "../model/types";
 import { toProjectValues } from "../model/mapping";
-import { fieldId, validateProjectValues } from "../model/validation";
+import { projectFormSchema, type AdminProjectValues } from "../model/schemas";
+import type { ActionResult, FieldErrors } from "../model/types";
 import { FieldError, inputClassName, labelClassName } from "./field-error";
-
-function focusFirstError(errors: FieldErrors): void {
-  const first = Object.keys(errors)[0];
-
-  if (!first) {
-    return;
-  }
-
-  const id = fieldId(first);
-
-  if (id) {
-    document.getElementById(id)?.focus();
-  }
-}
 
 export function ProjectEditor({
   mode,
@@ -35,155 +23,87 @@ export function ProjectEditor({
   saveAction: (values: AdminProjectValues) => Promise<ActionResult<AdminProjectResponse>>;
 }) {
   const router = useRouter();
-  const [values, setValues] = useState(initialValues);
-  const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const [pending, setPending] = useState(false);
 
-  function clearError(key: string) {
-    setErrors((current) => {
-      if (!(key in current)) {
-        return current;
+  const {
+    register,
+    handleSubmit,
+    setError,
+    setValue,
+    clearErrors,
+    reset,
+    control,
+    formState: { errors, isSubmitting },
+  } = useForm<AdminProjectValues>({
+    resolver: zodResolver(projectFormSchema),
+    defaultValues: initialValues,
+  });
+
+  const stack = useWatch({ control, name: "stack" });
+  const english = useWatch({ control, name: "en" });
+  const stackItems = stack ?? [];
+
+  function applyServerErrors(fieldErrors: FieldErrors) {
+    for (const [path, messages] of Object.entries(fieldErrors)) {
+      const message = messages[0];
+
+      if (message && path !== "root") {
+        setError(path as FieldPath<AdminProjectValues>, { type: "server", message });
       }
-
-      const next = { ...current };
-      delete next[key];
-      return next;
-    });
-  }
-
-  function clearStackErrors() {
-    setErrors((current) =>
-      Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith("stack"))),
-    );
-  }
-
-  function update(field: "link" | "year" | "sortOrder" | "isPublished", value: string | boolean) {
-    setValues((current) => ({ ...current, [field]: value }));
-    clearError(field);
-    setSaved(false);
-  }
-
-  function setRu(field: "title" | "summary", value: string) {
-    setValues((current) => ({ ...current, ru: { ...current.ru, [field]: value } }));
-    clearError(`translations.ru.${field}`);
-    setSaved(false);
-  }
-
-  function setEn(field: "title" | "summary", value: string) {
-    setValues((current) =>
-      current.en ? { ...current, en: { ...current.en, [field]: value } } : current,
-    );
-    clearError(`translations.en.${field}`);
-    setSaved(false);
-  }
-
-  function updateStackItem(index: number, value: string) {
-    setValues((current) => {
-      const stack = [...current.stack];
-      stack[index] = value;
-      return { ...current, stack };
-    });
-    clearError(`stack[${String(index)}]`);
-    setSaved(false);
-  }
-
-  function addStackItem() {
-    setValues((current) => ({ ...current, stack: [...current.stack, ""] }));
-    setSaved(false);
-  }
-
-  function removeStackItem(index: number) {
-    setValues((current) => ({ ...current, stack: current.stack.filter((_, i) => i !== index) }));
-    clearStackErrors();
-    setSaved(false);
-  }
-
-  function moveStackItem(index: number, offset: number) {
-    setValues((current) => {
-      const target = index + offset;
-
-      if (target < 0 || target >= current.stack.length) {
-        return current;
-      }
-
-      const stack = [...current.stack];
-      const moving = stack[index] ?? "";
-      const displaced = stack[target] ?? "";
-      stack[index] = displaced;
-      stack[target] = moving;
-      return { ...current, stack };
-    });
-    clearStackErrors();
-    setSaved(false);
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    if (pending) {
-      return;
     }
+  }
 
+  function setStack(next: string[]) {
+    clearErrors("stack");
+    setValue("stack", next, { shouldDirty: true });
+    setSaved(false);
+  }
+
+  async function submit(values: AdminProjectValues) {
     setSaved(false);
     setFormError(null);
 
-    const found = validateProjectValues(values);
-    setErrors(found);
+    const result = await saveAction(values);
 
-    if (Object.keys(found).length > 0) {
-      focusFirstError(found);
+    if (result.ok) {
+      if (mode === "create") {
+        router.push(`/admin/projects/${result.value.id}?created=1`);
+        router.refresh();
+        return;
+      }
+
+      reset(toProjectValues(result.value));
+      setSaved(true);
+      router.refresh();
       return;
     }
 
-    setPending(true);
-
-    try {
-      const result = await saveAction(values);
-
-      if (result.ok) {
-        setErrors({});
-
-        if (mode === "create") {
-          router.push(`/admin/projects/${result.value.id}?created=1`);
-          router.refresh();
-          return;
-        }
-
-        setValues(toProjectValues(result.value));
-        setSaved(true);
-        router.refresh();
-      } else {
-        setErrors(result.fieldErrors);
-        setFormError(
-          result.formError ??
-            (Object.keys(result.fieldErrors).length > 0
-              ? "Проверьте выделенные поля."
-              : "Не удалось сохранить проект."),
-        );
-        focusFirstError(result.fieldErrors);
-      }
-    } finally {
-      setPending(false);
-    }
+    applyServerErrors(result.fieldErrors);
+    setFormError(
+      result.formError ??
+        (Object.keys(result.fieldErrors).length > 0
+          ? "Проверьте выделенные поля."
+          : "Не удалось сохранить проект."),
+    );
   }
 
-  const linkError = errors.link?.[0];
-  const yearError = errors.year?.[0];
-  const sortOrderError = errors.sortOrder?.[0];
-  const ruTitleError = errors["translations.ru.title"]?.[0];
-  const ruSummaryError = errors["translations.ru.summary"]?.[0];
-  const enTitleError = errors["translations.en.title"]?.[0];
-  const enSummaryError = errors["translations.en.summary"]?.[0];
-  const generalErrors = Object.entries(errors)
-    .filter(([key]) => fieldId(key) === null)
-    .flatMap(([, messages]) => messages);
+  const linkError = errors.link?.message;
+  const yearError = errors.year?.message;
+  const sortOrderError = errors.sortOrder?.message;
+  const ruTitleError = errors.ru?.title?.message;
+  const ruSummaryError = errors.ru?.summary?.message;
+  const enTitleError = errors.en?.title?.message;
+  const enSummaryError = errors.en?.summary?.message;
 
   return (
-    <form onSubmit={(event) => {
-        void handleSubmit(event);
-      }} noValidate className="mt-6 flex max-w-2xl flex-col gap-6">
+    <form
+      onSubmit={(event) => {
+        void handleSubmit(submit)(event);
+      }}
+      noValidate
+      className="mt-6 flex max-w-2xl flex-col gap-6"
+    >
       {saved ? (
         <p role="status" className="rounded-md border border-border bg-muted px-3 py-2 text-sm">
           Изменения сохранены.
@@ -196,12 +116,6 @@ export function ProjectEditor({
         </p>
       ) : null}
 
-      {generalErrors.length > 0 ? (
-        <p role="alert" className="rounded-md border border-destructive/40 bg-muted px-3 py-2 text-sm text-destructive">
-          {generalErrors.join(" ")}
-        </p>
-      ) : null}
-
       <fieldset className="flex flex-col gap-4">
         <legend className="mb-1 text-base font-semibold">Карточка проекта</legend>
         <div>
@@ -210,17 +124,13 @@ export function ProjectEditor({
           </label>
           <input
             id="link"
-            name="link"
             type="url"
-            value={values.link}
-            onChange={(event) => {
-              update("link", event.target.value);
-            }}
+            placeholder="https://github.com/…"
             aria-invalid={linkError ? true : undefined}
             aria-describedby={linkError ? "link-error" : undefined}
-            placeholder="https://github.com/…"
             className={`${inputClassName} mt-1`}
-            disabled={pending}
+            disabled={isSubmitting}
+            {...register("link")}
           />
           <FieldError id="link-error" message={linkError} />
         </div>
@@ -232,17 +142,13 @@ export function ProjectEditor({
             </label>
             <input
               id="year"
-              name="year"
               type="text"
               inputMode="numeric"
-              value={values.year}
-              onChange={(event) => {
-                update("year", event.target.value);
-              }}
               aria-invalid={yearError ? true : undefined}
               aria-describedby={yearError ? "year-error" : undefined}
               className={`${inputClassName} mt-1`}
-              disabled={pending}
+              disabled={isSubmitting}
+              {...register("year")}
             />
             <FieldError id="year-error" message={yearError} />
           </div>
@@ -252,17 +158,13 @@ export function ProjectEditor({
             </label>
             <input
               id="sortOrder"
-              name="sortOrder"
               type="text"
               inputMode="numeric"
-              value={values.sortOrder}
-              onChange={(event) => {
-                update("sortOrder", event.target.value);
-              }}
               aria-invalid={sortOrderError ? true : undefined}
               aria-describedby={sortOrderError ? "sortOrder-error" : undefined}
               className={`${inputClassName} mt-1`}
-              disabled={pending}
+              disabled={isSubmitting}
+              {...register("sortOrder")}
             />
             <FieldError id="sortOrder-error" message={sortOrderError} />
           </div>
@@ -276,14 +178,10 @@ export function ProjectEditor({
           <div className="flex items-center gap-2">
             <input
               id="isPublished"
-              name="isPublished"
               type="checkbox"
-              checked={values.isPublished}
-              onChange={(event) => {
-                update("isPublished", event.target.checked);
-              }}
               className="size-4"
-              disabled={pending}
+              disabled={isSubmitting}
+              {...register("isPublished")}
             />
             <label htmlFor="isPublished" className="text-sm font-medium">
               Опубликован — виден посетителям
@@ -294,14 +192,15 @@ export function ProjectEditor({
 
       <fieldset className="flex flex-col gap-2 border-t border-border pt-6">
         <legend className="mb-1 text-base font-semibold">Стек технологий</legend>
-        {values.stack.length === 0 ? (
+        {stackItems.length === 0 ? (
           <p className="text-sm text-muted-foreground">Список технологий пуст.</p>
         ) : null}
         <ul className="flex flex-col gap-3">
-          {values.stack.map((item, index) => {
-            const itemError = errors[`stack[${String(index)}]`]?.[0];
+          {stackItems.map((_, index) => {
+            const itemError = errors.stack?.[index]?.message;
             const inputId = `stack-${String(index)}`;
             const errorId = `${inputId}-error`;
+            const fieldName = `stack.${String(index)}` as FieldPath<AdminProjectValues>;
 
             return (
               <li key={inputId}>
@@ -311,25 +210,26 @@ export function ProjectEditor({
                   </label>
                   <input
                     id={inputId}
-                    name={inputId}
                     type="text"
-                    value={item}
-                    onChange={(event) => {
-                      updateStackItem(index, event.target.value);
-                    }}
                     aria-invalid={itemError ? true : undefined}
                     aria-describedby={itemError ? errorId : undefined}
                     className={`${inputClassName} min-w-0 flex-1`}
-                    disabled={pending}
+                    disabled={isSubmitting}
+                    {...register(fieldName)}
                   />
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     aria-label={`Поднять технологию ${String(index + 1)}`}
-                    disabled={pending || index === 0}
+                    disabled={isSubmitting || index === 0}
                     onClick={() => {
-                      moveStackItem(index, -1);
+                      const next = [...stackItems];
+                      const moving = next[index] ?? "";
+                      const displaced = next[index - 1] ?? "";
+                      next[index] = displaced;
+                      next[index - 1] = moving;
+                      setStack(next);
                     }}
                   >
                     Выше
@@ -339,9 +239,14 @@ export function ProjectEditor({
                     variant="outline"
                     size="sm"
                     aria-label={`Опустить технологию ${String(index + 1)}`}
-                    disabled={pending || index === values.stack.length - 1}
+                    disabled={isSubmitting || index === stackItems.length - 1}
                     onClick={() => {
-                      moveStackItem(index, 1);
+                      const next = [...stackItems];
+                      const moving = next[index] ?? "";
+                      const displaced = next[index + 1] ?? "";
+                      next[index] = displaced;
+                      next[index + 1] = moving;
+                      setStack(next);
                     }}
                   >
                     Ниже
@@ -351,9 +256,9 @@ export function ProjectEditor({
                     variant="ghost"
                     size="sm"
                     aria-label={`Удалить технологию ${String(index + 1)}`}
-                    disabled={pending}
+                    disabled={isSubmitting}
                     onClick={() => {
-                      removeStackItem(index);
+                      setStack(stackItems.filter((_, itemIndex) => itemIndex !== index));
                     }}
                   >
                     Удалить
@@ -369,9 +274,9 @@ export function ProjectEditor({
             type="button"
             variant="outline"
             size="sm"
-            disabled={pending}
+            disabled={isSubmitting}
             onClick={() => {
-              addStackItem();
+              setStack([...stackItems, ""]);
             }}
           >
             Добавить технологию
@@ -387,16 +292,12 @@ export function ProjectEditor({
           </label>
           <input
             id="ru-title"
-            name="ru-title"
             type="text"
-            value={values.ru.title}
-            onChange={(event) => {
-              setRu("title", event.target.value);
-            }}
             aria-invalid={ruTitleError ? true : undefined}
             aria-describedby={ruTitleError ? "ru-title-error" : undefined}
             className={`${inputClassName} mt-1`}
-            disabled={pending}
+            disabled={isSubmitting}
+            {...register("ru.title")}
           />
           <FieldError id="ru-title-error" message={ruTitleError} />
         </div>
@@ -406,16 +307,12 @@ export function ProjectEditor({
           </label>
           <textarea
             id="ru-summary"
-            name="ru-summary"
             rows={4}
-            value={values.ru.summary}
-            onChange={(event) => {
-              setRu("summary", event.target.value);
-            }}
             aria-invalid={ruSummaryError ? true : undefined}
             aria-describedby={ruSummaryError ? "ru-summary-error" : undefined}
             className={`${inputClassName} mt-1`}
-            disabled={pending}
+            disabled={isSubmitting}
+            {...register("ru.summary")}
           />
           <FieldError id="ru-summary-error" message={ruSummaryError} />
         </div>
@@ -426,7 +323,7 @@ export function ProjectEditor({
           Английский
         </h2>
 
-        {values.en === null ? (
+        {english === null || english === undefined ? (
           <>
             <p className="text-sm text-muted-foreground">
               Английский перевод отсутствует. На английской странице посетитель увидит русский текст.
@@ -435,9 +332,10 @@ export function ProjectEditor({
               <Button
                 type="button"
                 variant="outline"
-                disabled={pending}
+                disabled={isSubmitting}
                 onClick={() => {
-                  setValues((current) => ({ ...current, en: { title: "", summary: "" } }));
+                  clearErrors("en");
+                  setValue("en", { title: "", summary: "" });
                   setSaved(false);
                 }}
               >
@@ -453,16 +351,12 @@ export function ProjectEditor({
               </label>
               <input
                 id="en-title"
-                name="en-title"
                 type="text"
-                value={values.en.title}
-                onChange={(event) => {
-                  setEn("title", event.target.value);
-                }}
                 aria-invalid={enTitleError ? true : undefined}
                 aria-describedby={enTitleError ? "en-title-error" : undefined}
                 className={`${inputClassName} mt-1`}
-                disabled={pending}
+                disabled={isSubmitting}
+                {...register("en.title")}
               />
               <FieldError id="en-title-error" message={enTitleError} />
             </div>
@@ -472,16 +366,12 @@ export function ProjectEditor({
               </label>
               <textarea
                 id="en-summary"
-                name="en-summary"
                 rows={4}
-                value={values.en.summary}
-                onChange={(event) => {
-                  setEn("summary", event.target.value);
-                }}
                 aria-invalid={enSummaryError ? true : undefined}
                 aria-describedby={enSummaryError ? "en-summary-error" : undefined}
                 className={`${inputClassName} mt-1`}
-                disabled={pending}
+                disabled={isSubmitting}
+                {...register("en.summary")}
               />
               <FieldError id="en-summary-error" message={enSummaryError} />
             </div>
@@ -489,14 +379,10 @@ export function ProjectEditor({
               <Button
                 type="button"
                 variant="outline"
-                disabled={pending}
+                disabled={isSubmitting}
                 onClick={() => {
-                  setValues((current) => ({ ...current, en: null }));
-                  setErrors((current) =>
-                    Object.fromEntries(
-                      Object.entries(current).filter(([key]) => !key.startsWith("translations.en")),
-                    ),
-                  );
+                  clearErrors("en");
+                  setValue("en", null);
                   setSaved(false);
                 }}
               >
@@ -508,8 +394,8 @@ export function ProjectEditor({
       </section>
 
       <div>
-        <Button type="submit" disabled={pending} aria-busy={pending}>
-          {pending ? "Сохранение…" : mode === "create" ? "Создать проект" : "Сохранить изменения"}
+        <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
+          {isSubmitting ? "Сохранение…" : mode === "create" ? "Создать проект" : "Сохранить изменения"}
         </Button>
       </div>
     </form>

@@ -1,7 +1,7 @@
 # 01 — Админка: вход владельца и управление контентом
 
 Type: task
-Status: open
+Status: resolved
 
 ## Как работать с этой задачей
 
@@ -153,67 +153,25 @@ Status: open
 ### Что сделано
 
 - Закрытая русскоязычная админка `/admin`: вход владельца, список всех проектов (включая черновики) с годом, порядком и статусом, редактор профиля, создание/редактирование/удаление портфолио-проектов, стек с добавлением/удалением/перестановкой, явное состояние отсутствующего английского перевода с добавлением/удалением его целиком, ошибки у полей, подтверждение удаления, состояния загрузки/пусто/ошибки/успеха.
-- Backend: admin API `/api/v1/admin` (session GET/POST/DELETE, profile GET/PUT, projects GET/POST, projects/{id} GET/PUT/DELETE); единый `AdminSessionMiddleware` (только `Authorization: Bearer`); сессии на сервере — непрозрачный токен, в БД SHA-256-хеш, абсолютный срок 12 часов; PBKDF2-HMAC-SHA256 с 16-байтной солью и 210 000 итераций; rate limiting входа; ProblemDetails 400 (ошибки по полям), 401, 404, 409; атомарные полные замены через доменные методы; уникальный индекс ссылки проекта.
-- Команда `dotnet run --project src/MySite.Web -- password`: пароль из терминала без эха или redirected stdin, никогда не аргументом и не в выводе; минимум 12 символов; коды 0/1/2; повторный запуск заменяет пароль и отзывает все сессии.
-- Общие правила контента `ContentRules` для seed и админки; seed остаётся начальным наполнением, фикстурой и явным сбросом из файла.
-- Сгенерированные миграции `20261215011108_AdminAccountsSessionsAndProjectLinkUniqueness` (owner_accounts, admin_sessions, ix_projects_link) и `20261215013228_AdminProjectListOrderIndex`; обе применены.
-- Frontend: Next.js Server Components + server actions (единственный путь браузера к admin API); HttpOnly SameSite=Lax cookie `admin_session` с `Path=/admin` и `Secure` вне localhost в production; админка динамическая и отдаёт `Cache-Control: private, no-store`; ссылок на неё с публичных страниц нет. Публичный API и страница не изменены.
-- Документация: новый `docs/adr/0008-owner-admin-panel-and-sessions.md`, отметка в ADR-0007, обновлены `ARCHITECTURE.md`, `docs/product.md`, `docs/run-locally.md`, `backend/content/README.md`, `GLOSSARY.md`. `backend/docs/openapi.json` и `frontend/packages/api-client/src/generated/openapi.d.ts` обновлены штатными командами.
-- Ветка `feature/admin-panel`, PR в `develop`: https://github.com/IKalentsov/MySite_dev/pull/37 . Коммиты: `4406474` (реализация), `0d8d6b4` (правки по замечаниям ревью), коммит с закрытием тикета — следующий в этой же ветке.
 
-### Чем подтверждено (дословный вывод)
+### Ответ на ревью 2026-12-16 (`.scratch/admin-panel/review-2026-12-16.md`)
 
-`dotnet build MySite.slnx -m:1`:
+Каждое замечание получило решение по §12: `fix` внесён в `feature/admin-panel`, `reject` обоснован; D1 остаётся у планера.
 
-```text
-Сборка успешно завершена.
-    Предупреждений: 0
-    Ошибок: 0
-```
+- **S1 — fix.** Application больше не округляет время под PostgreSQL. `AdminAuthService` использует `TimeProvider` как есть, `AdminAuthRepository.CreateSessionAsync` возвращает строку, перечитанную из БД, а точность к микросекундам нормализует `DatabaseTime` на границе хранения (`AdminAuthRepository`, `AdminContentRepository`). Тесты срока жизни сессии зелёные.
+- **S2 — fix.** В Application объявлены `IAdminUnitOfWork`/`IAdminTransaction`, в Infrastructure — `AdminUnitOfWork`. `AdminContentService`, `AdminAuthService` и `AdminAccountService` сами начинают и коммитят транзакцию (незакоммиченная транзакция откатывается при dispose); репозитории транзакциями не управляют. Атомарность/откат при конфликте ссылки и невалидном вводе покрыты прежними интеграционными тестами; добавлены тесты конкурентных сценариев F1/F2.
+- **S3 — fix.** Чтения профиля, одного проекта и списка строят проекцию только нужных колонок (переводы и упорядоченный стек) внутри EF-запроса в `AdminContentRepository`; строки проекции вынесены в `Persistence/AdminReadModels.cs`, Application получает уже готовые контракты. Контракт, порядок списка и стека проверены интеграционными тестами.
+- **S4 — fix.** `AdminSession.UpdatedAtUtc` добавлен в домен и EF-конфигурацию; миграция `20261215215422_AdminSessionUpdatedAtAndProfileSingleton` добавляет `admin_sessions.updated_at_utc` и заполняет её при создании сессии; в тесте проверено равенство `CreatedAtUtc`/`UpdatedAtUtc`. Для существующих строк миграция задаёт `DEFAULT now()`.
+- **S5 — fix.** В каталог добавлены точные версии `react-hook-form@7.93.0`, `zod@4.6.7`, `@hookform/resolvers@7.0.20` (и lockfile). Схемы в `_pages/admin/model/schemas.ts` — единственный источник типов и сообщений форм; все три формы переведены на `useForm` + `zodResolver`, `aria-invalid`/`aria-describedby` и сообщения идут из ошибок полей, server actions валидируют те же схемы через `safeParse`. Старые ручные валидаторы удалены. `react-hook-form`/zod — новые зависимости, решение о добавлении принято по этому ревью.
+- **S6 — fix.** Введён типизированный `AdminLoginOptions` (секция `Admin`), привязка `IOptions` с валидацией `>= 1` и `ValidateOnStart`; rate limiter читает значение из `IOptions<AdminLoginOptions>`. Добавлены unit-тесты на значение по умолчанию (10) и переопределение (3).
+- **S7 — fix.** У админской e2e-спеки теперь полностью изолированный стек: отдельная БД `mysite_e2e_admin` (создаётся/мигрируется/засевается в global setup), собственный API на :5055 и Next.js на :3101; публичные спеки остаются на основной БД/:5054/:3100. Убраны `workers: 1`, `fullyParallel: false` и `mode: "serial"`; каждый админ-тест получает собственную сессию через API, а созданный проект удаляет в `finally` по своему случайному link. Полный `pnpm --filter @mysite/web test:e2e` прошёл в параллельном режиме (14/14).
+- **S8 — reject (judgement call).** create/update — две тонкие обёртки над разными HTTP-методами, телами и наборами статусов (404 только у update, создание без isPublished). Обобщение потребовало бы абстракции ради двух вызовов и усложнило бы чтение; контракт и ошибки уже покрыты тестами.
+- **S9 — reject (judgement call).** Циклы разбора локалей в валидаторе относятся к разным DTO (ProfileTranslation: headline/about, ProjectTranslation: title/summary) с разными полями/пределами; общий generic-helper ради двух сущностей добавил бы косвенность без реального устранения дублирования. Правила и сообщения уже вынесены в общий `ContentRules`.
+- **S10 — reject (judgement call).** Три поля — это форма persisted-записи `OwnerAccount` (хеш, соль, итерации), а `PasswordCredential` — контракт KDF в Application; объединение перенесло бы либо Application-тип в Domain, либо криптополитику в Domain. Оставляем разделение как осознанное.
+- **F1 — fix.** Первое создание и обновления профиля сериализуются advisory-lock'ом в транзакции use case; на `owner_profiles.singleton_key` (константа 1) добавлен уникальный индекс `ux_owner_profiles_singleton` миграцией. Интеграционный тест с двумя параллельными первыми сохранениями на реальном PostgreSQL подтверждает одну строку и победу последнего успешного сохранения.
+- **F2 — fix.** Проверка пароля и создание сессии теперь выполняются в одной транзакции под тем же account advisory-lock'ом, что и смена пароля; смена пароля удаляет все сессии и коммитится после этого же лока. Интеграционный регрессионный тест гоняет конкурентные login/смену пароля и проверяет, что старый пароль не оставляет валидной сессии.
+- **F3 — fix.** E2E больше не трогает владельческую учётную запись в основной локальной БД: весь админ-сценарий идёт в `mysite_e2e_admin` со своим временным владельцем; пароль генерируется на прогон, не коммитится и удаляется в teardown. Ранее созданную прогонами тестовую учётную запись в основной локальной БД удалил (до неё учётной записи там не было); владелец задаёт свой пароль командой `password`.
+- **F4 — fix.** Добавлен `src/__tests__/admin-states.test.tsx`: loading-скелет помечен `aria-busy` и скрыт от скринридера (`aria-hidden`), error boundary показывает понятный текст и кнопку «Повторить», вызывает `reset`, логирует ошибку один раз и не показывает техническую деталь. Тест списка на ошибку удаления уже был; Vitest — 47/47.
+- **D1 — остаётся у владельца/планера.** `WORKFLOW.md` и `docs/standards/*` исполнителю по §10 редактировать запрещено; они не изменялись. Передано планеру: команда `password`, вход и админ-цикл, изолированный admin-e2e (:5055/:3101/`mysite_e2e_admin`), актуальные миграции (теперь пять, включая `AdminSessionUpdatedAtAndProfileSingleton`) и факты о версиях pnpm/.NET.
 
-`dotnet test MySite.slnx`:
-
-```text
-  итог: 206
-  сбой: 0
-  успешно: 206
-  пропущено: 0
-  длительность: 10s 309ms
-EXIT=0
-```
-
-(unit 150, architecture 16, integration 39; интеграционные тесты поднимают PostgreSQL через Testcontainers, HTTP-тесты админки идут через настоящий хост `WebApplicationFactory<Program>` с реальной аутентификацией.)
-
-`dotnet ef migrations list -p src/MySite.Infrastructure.Postgres -s src/MySite.Web`:
-
-```text
-20261006231005_ContentSchema
-20261214225301_ProjectPublicOrderIndex
-20261215011108_AdminAccountsSessionsAndProjectLinkUniqueness
-20261215013228_AdminProjectListOrderIndex
-```
-
-`dotnet ef database update` — `Done.`, pending-миграций нет. Перед добавлением уникального индекса проверено, что дублей `projects.link` в локальной БД нет.
-
-Frontend (из `frontend/`): `pnpm lint` — exit 0; `pnpm typecheck` — exit 0; `pnpm build` — exit 0; `pnpm --filter @mysite/web test` — `Test Files 10 passed (10), Tests 43 passed (43)`; `pnpm --filter @mysite/web test:e2e` с `API_BASE_URL=http://127.0.0.1:5054` — `14 passed` (0 failed). E2E прогоняется с временным паролем, который генерирует global setup и передаёт команде `password` через stdin; после теста профиль и созданные проекты восстанавливаются, временный файл пароля удаляется.
-
-### Файлы
-
-Основные группы: `backend/src/MySite.Application/Admin/`, `backend/src/MySite.Contracts/Admin/`, `backend/src/MySite.Domain/Identity/`, `backend/src/MySite.Web/{Controllers,Middleware,Mapping,Password}/`, `backend/src/MySite.Infrastructure.Postgres/Persistence/{Configurations,Repositories}/` и две миграции; `backend/tests/MySite.UnitTests/Admin/`, `.../Web/PasswordCommandTests.cs`, `backend/tests/MySite.IntegrationTests/Admin*.cs`, `PasswordCommandIntegrationTests.cs`; `frontend/apps/web/src/_pages/admin/`, `frontend/apps/web/src/app/admin/`, `frontend/apps/web/e2e/admin.spec.ts` (+ global setup/teardown, credentials helper), конфиги Next/Playwright, `frontend/packages/api-client/src/index.ts` и сгенерированные типы, `backend/docs/openapi.json`; документация и `.scratch/admin-panel/issues/01-admin-panel.md`. Удалённых файлов нет.
-
-### Решения по замечаниям ревью и что осталось за рамками
-
-Исправлено после ревью: обновление серверных данных после сохранения (`router.refresh`), честный отказ выхода при ошибке API, обязательный `stack` в полном запросе (null больше не стирает стек), сериализация смены пароля advisory-lock'ом (одна учётная запись и при конкурентном первом запуске), политика Secure-cookie без доверия `X-Forwarded-*`/Host со стороны клиента (кроме localhost в production), индекс `AdminProjectListOrderIndex` под порядок админ-списка.
-
-Осознанно не сделано в этом срезе / вынесено на решение владельца:
-
-- формы используют нативные контролируемые поля и серверную валидацию, а не `react-hook-form` + `zod`: этих зависимостей нет в каталоге, а новые зависимости — решение владельца;
-- чтения админки идут через `AsNoTracking` + `Include` с маппингом в Application, а не одним SQL-проекционным запросом; транзакции начинаются в репозиториях, а не в use case; server actions лежат в `app/admin/actions.ts` (слой pages содержит API-функции и UI). Это кандидаты на отдельный рефакторинг по стандартам;
-- `AdminAuthModels` возвращают bool/строку ошибки, а не типизированный код ошибки;
-- `WORKFLOW.md`, `CODING_STANDARDS.md` и `docs/standards/*` не редактировались: по `.dsh/AGENT-TASKS.md` §10 они принадлежат планеру. Планеру нужно: дописать команду `password` и шаги входа/e2e в `WORKFLOW.md`, обновить факты (миграции, админка, ADR-0008, актуальные версии pnpm/SDK), при желании зафиксировать отложенные стандарты выше;
-- добавлена тестовая зависимость `Microsoft.AspNetCore.Mvc.Testing` 11.0.1; локальный глобальный `dotnet-ef` обновлён с 10.0.9 до 11.0.1;
-- сгенерированным миграциям вручную убран ведущий timestamp у имени класса (EF 11 генерирует имя класса с ведущим `_`, на что падает Sonar S101); текст и схема миграций не правились.
-
-## Comments
-
-- 2026-12-16 — code-review владельца: замечания вынесены в `review-2026-12-16.md` (10 находок Standards, 4 находки Spec, плюс D1 по документации). Тикет возвращён в работу: по каждому S*/F* нужно решение `fix`/`defer`/`reject` в `## Answer`; D1 остаётся за планером/владельцем.
+Итоговые гейты после исправлений: `dotnet build` — 0/0; `dotnet test MySite.slnx` — 210 успешно, 0 сбоев; `pnpm lint`, `pnpm typecheck`, `pnpm build` — exit 0; Vitest — 47/47; Playwright — 14/14 в параллельном запуске; повторная генерация OpenAPI и клиента diff не даёт; `dotnet ef migrations list` — пять применённых миграций, pending нет.

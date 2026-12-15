@@ -11,12 +11,13 @@ import {
   loginAdmin,
   logoutAdmin,
   readAdminSessionToken,
+  profileFormSchema,
+  projectFormSchema,
   safeAdminNextPath,
   saveAdminProfileApi,
   setAdminSessionCookie,
+  toFieldErrors,
   updateAdminProjectApi,
-  validateProfileValues,
-  validateProjectValues,
   type ActionResult,
   type AdminProfileResponse,
   type AdminProfileValues,
@@ -83,13 +84,13 @@ export async function saveProfileAction(
   values: AdminProfileValues,
 ): Promise<ActionResult<AdminProfileResponse>> {
   const token = await requireActionToken("/admin/profile");
-  const found = validateProfileValues(values);
+  const parsed = profileFormSchema.safeParse(values);
 
-  if (Object.keys(found).length > 0) {
-    return { ok: false, fieldErrors: found };
+  if (!parsed.success) {
+    return { ok: false, fieldErrors: toFieldErrors(parsed.error) };
   }
 
-  const outcome = await saveAdminProfileApi(token, values);
+  const outcome = await saveAdminProfileApi(token, parsed.data);
 
   if (outcome.ok) {
     revalidatePath("/admin");
@@ -108,13 +109,13 @@ export async function createProjectAction(
   values: AdminProjectValues,
 ): Promise<ActionResult<AdminProjectResponse>> {
   const token = await requireActionToken("/admin/projects/new");
-  const found = validateProjectValues(values);
+  const parsed = projectFormSchema.safeParse(values);
 
-  if (Object.keys(found).length > 0) {
-    return { ok: false, fieldErrors: found };
+  if (!parsed.success) {
+    return { ok: false, fieldErrors: toFieldErrors(parsed.error) };
   }
 
-  const outcome = await createAdminProjectApi(token, values);
+  const outcome = await createAdminProjectApi(token, parsed.data);
 
   if (outcome.ok) {
     revalidatePath("/admin");
@@ -134,13 +135,13 @@ export async function updateProjectAction(
 ): Promise<ActionResult<AdminProjectResponse>> {
   const nextPath = `/admin/projects/${id}`;
   const token = await requireActionToken(nextPath);
-  const found = validateProjectValues(values);
+  const parsed = projectFormSchema.safeParse(values);
 
-  if (Object.keys(found).length > 0) {
-    return { ok: false, fieldErrors: found };
+  if (!parsed.success) {
+    return { ok: false, fieldErrors: toFieldErrors(parsed.error) };
   }
 
-  const outcome = await updateAdminProjectApi(token, id, values);
+  const outcome = await updateAdminProjectApi(token, id, parsed.data);
 
   if (outcome.ok) {
     revalidatePath("/admin");

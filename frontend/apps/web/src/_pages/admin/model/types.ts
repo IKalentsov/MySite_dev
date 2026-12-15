@@ -1,27 +1,6 @@
-export type AdminProfileTranslationValues = {
-  headline: string;
-  about: string;
-};
+import type { AdminProfileValues, AdminProjectValues, LoginValues } from "./schemas";
 
-export type AdminProfileValues = {
-  ru: AdminProfileTranslationValues;
-  en: AdminProfileTranslationValues | null;
-};
-
-export type AdminProjectTranslationValues = {
-  title: string;
-  summary: string;
-};
-
-export type AdminProjectValues = {
-  link: string;
-  year: string;
-  sortOrder: string;
-  isPublished: boolean;
-  stack: string[];
-  ru: AdminProjectTranslationValues;
-  en: AdminProjectTranslationValues | null;
-};
+export type { AdminProfileValues, AdminProjectValues, LoginValues };
 
 export type FieldErrors = Record<string, string[]>;
 

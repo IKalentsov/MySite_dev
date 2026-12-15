@@ -130,6 +130,34 @@ describe("ProjectEditor", () => {
     expect(action.mock.calls[0]?.[0].stack).toEqual(["b", "a"]);
   });
 
+  it("unpublishes an explicitly checked project and sends isPublished false", async () => {
+    const user = userEvent.setup();
+    let submitted: AdminProjectValues | undefined;
+    const action = vi.fn(
+      (values: AdminProjectValues): Promise<ActionResult<AdminProjectResponse>> => {
+        submitted = values;
+        return Promise.resolve({ ok: true, value: projectResponse({ isPublished: false }) });
+      },
+    );
+
+    render(
+      <ProjectEditor
+        mode="edit"
+        initialValues={values({ isPublished: true })}
+        saveAction={action}
+      />,
+    );
+
+    const checkbox = screen.getByLabelText("Опубликован — виден посетителям");
+    expect(checkbox).toBeChecked();
+    await user.click(checkbox);
+    expect(checkbox).not.toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Сохранить изменения" }));
+
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(submitted?.isPublished).toBe(false);
+  });
+
   it("shows field errors beside the field and does not save an invalid project", async () => {
     const user = userEvent.setup();
     const action = vi.fn();
@@ -163,7 +191,7 @@ describe("ProjectEditor", () => {
         Promise.resolve({
           ok: false,
           fieldErrors: {
-            "translations.en.summary": [
+            "en.summary": [
               "Заполните описание на английском целиком или уберите английский перевод.",
             ],
           },

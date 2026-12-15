@@ -16,12 +16,14 @@ public class AdminSession
         Guid ownerAccountId,
         string tokenHash,
         DateTime createdAtUtc,
+        DateTime updatedAtUtc,
         DateTime expiresAtUtc)
     {
         Id = id;
         OwnerAccountId = ownerAccountId;
         TokenHash = tokenHash;
         CreatedAtUtc = createdAtUtc;
+        UpdatedAtUtc = updatedAtUtc;
         ExpiresAtUtc = expiresAtUtc;
     }
 
@@ -33,6 +35,8 @@ public class AdminSession
 
     public DateTime CreatedAtUtc { get; private set; }
 
+    public DateTime UpdatedAtUtc { get; private set; }
+
     public DateTime ExpiresAtUtc { get; private set; }
 
     public static AdminSession Create(
@@ -40,5 +44,5 @@ public class AdminSession
         string tokenHash,
         DateTime createdAtUtc,
         DateTime expiresAtUtc) =>
-        new(Guid.NewGuid(), ownerAccountId, tokenHash, createdAtUtc, expiresAtUtc);
+        new(Guid.NewGuid(), ownerAccountId, tokenHash, createdAtUtc, createdAtUtc, expiresAtUtc);
 }

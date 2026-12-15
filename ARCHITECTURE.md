@@ -117,30 +117,43 @@ The first write surface is the owner-only admin panel ([ADR-0008](docs/adr/0008-
   password without echo or from redirected stdin, stores only a salted PBKDF2-HMAC-SHA256 result
   (random salt, parameters recorded in `owner_accounts`) and revokes every session. Sign-in hashes
   the password, creates an opaque 32-byte random token, stores only its SHA-256 hash in
-  `admin_sessions` with a 12-hour absolute expiry, and returns the token and expiry once. The
-  login endpoint is rate limited per client address (fixed window, default 10 per minute, setting
-  `Admin:LoginAttemptsPerMinute`) and answers 429 ProblemDetails.
+  `admin_sessions` with a 12-hour absolute expiry, and returns the token and expiry once. An
+  account-scoped transaction lock serialises sign-in and password change: a sign-in that started
+  before a password change either wrote its session before it (and the change revokes it) or reads
+  the new hash and fails. The login endpoint is rate limited per client address (fixed window,
+  default 10 per minute, bound to the typed `AdminLoginOptions` from the `Admin` section,
+  validated at start-up) and answers 429 ProblemDetails.
 - **Application and storage.** `AdminAuthService`, `AdminAccountService` and
-  `AdminContentService` are the use cases; `IAdminAuthStore` and `IAdminContentStore` are
-  declared in Application and implemented in `Infrastructure.Postgres` (`AdminAuthRepository`,
-  `AdminContentRepository`). Each content write is one SaveChanges inside one transaction through
-  the domain's `ReplaceTexts`, `ReplaceStack`, `Update` and `ChangeLink`; the unique index
-  `ix_projects_link` is the final arbiter of a link conflict and a database failure rolls back
-  the whole project. `ContentRules` in Application is the single set of field limits and messages
-  used by both the seed validator and the admin validator; Russian is required, English may be
-  absent as a whole, and absent English is an absent row.
+  `AdminContentService` are the use cases; `IAdminAuthStore`, `IAdminContentStore` and the
+  `IAdminUnitOfWork` / `IAdminTransaction` pair are declared in Application and implemented in
+  `Infrastructure.Postgres` (`AdminAuthRepository`, `AdminContentRepository`,
+  `AdminUnitOfWork`). The use case begins and commits the transaction (or disposes it to roll
+  back); repositories never manage transactions. Each content write goes through the domain's
+  `ReplaceTexts`, `ReplaceStack`, `Update` and `ChangeLink`; the unique index
+  `ix_projects_link` is the final arbiter of a link conflict, and an uncommitted transaction
+  leaves nothing partially changed. Admin reads project only the contract's columns inside the EF
+  query (translations and ordered stack included); they do not load whole aggregates. The single
+  profile is serialised by an advisory lock inside the use-case transaction and guarded by the
+  unique index `ux_owner_profiles_singleton`. The storage boundary normalises timestamps to the
+  precision PostgreSQL keeps, so Application stays unaware of the store. `ContentRules` in
+  Application is the single set of field limits and messages used by both the seed validator and
+  the admin validator; Russian is required, English may be absent as a whole, and absent English
+  is an absent row.
 - **CLI.** `dotnet run --project src/MySite.Web -- password` sets or replaces the single owner
   password (minimum 12 characters), prints no secret and exits 0 success, 1 invalid input, 2
   database failure. Passing the password as an argument is rejected.
 - **Browser.** The Russian-only `/admin` area lives beside the localized public tree: sign-in,
   project list with status, profile editor and project editor. Next.js Server Components and
   Server Actions are the only callers of the admin API. The token is held in an HttpOnly,
-  SameSite=Lax cookie with `Path=/admin` and `Secure` outside local development; client
-  JavaScript never receives it and no URL carries it. A 401 from the API clears the cookie and
-  redirects to sign-in with an explicit "not saved" reason. Admin responses are dynamic and carry
-  `Cache-Control: private, no-store`; there is no link to `/admin` on public pages. The admin
-  UI is composed in the `_pages/admin` slice; client components receive server actions as props
-  and validation/mapping helpers live in plain model modules, not in client modules.
+  SameSite=Lax cookie with `Path=/admin` and `Secure` in production except on local host names
+  (the decision does not trust forwarded proto/host headers); client JavaScript never receives it
+  and no URL carries it. A 401 from the API clears the cookie and redirects to sign-in with an
+  explicit "not saved" reason. Admin responses are dynamic and carry `Cache-Control: private,
+  no-store`; there is no link to `/admin` on public pages. The admin UI is composed in the
+  `_pages/admin` slice; client components receive server actions as props and mapping helpers
+  live in plain model modules, not in client modules. The three admin forms use
+  `react-hook-form` with `zod` through `@hookform/resolvers`; the zod schemas are the single
+  source of the form types and messages, and the same schemas validate the server action input.
 - **Coexistence with seed.** The seed command keeps its mechanics and is now explicitly initial fill,
   test fixture and an explicit reset from the file; rerunning it can overwrite content edited in the
   admin panel. The JSON file is not a mirror of the database.
@@ -279,7 +292,7 @@ in a translation table while everything language-independent stays in the main t
 | `project_translations` | One row per locale: `title`, `summary`. Unique on `(project_id, locale)` |
 | `project_stack_items` | A project's technologies, one row each, ordered by `position` |
 | `owner_accounts` | The single owner account: Base64 PBKDF2 hash, salt, iteration count, timestamps |
-| `admin_sessions` | One row per sign-in: SHA-256 token hash (unique), owner, creation and absolute expiry; cascade with the account |
+| `admin_sessions` | One row per sign-in: SHA-256 token hash (unique), owner, creation and update timestamps and absolute expiry; cascade with the account |
 
 Reads go through `IContentRepository`, which the Application layer owns and the Postgres project
 implements. Every read is untracked. The profile read resolves its text through
@@ -301,8 +314,10 @@ The schema is created by generated migrations: the initial `ContentSchema`,
 one composite index — `is_published`, then `year DESC`, `sort_order ASC`, `id ASC` — that serves the
 public filter and the whole final ordering, and
 `AdminAccountsSessionsAndProjectLinkUniqueness`, which adds the two owner tables and the unique
-index `ix_projects_link`, and `AdminProjectListOrderIndex` for the admin list order (year
-descending, sort order, identifier) without the publication filter.
+index `ix_projects_link`, `AdminProjectListOrderIndex` for the admin list order (year descending,
+sort order, identifier) without the publication filter, and
+`AdminSessionUpdatedAtAndProfileSingleton`, which adds `admin_sessions.updated_at_utc` and the
+singleton key with its unique index `ux_owner_profiles_singleton`.
 
 ## Testing
 
@@ -317,8 +332,11 @@ account/session rules (including revocation on password change) and the password
 admin HTTP contract is exercised through the real application host started by
 `WebApplicationFactory<Program>` with the real database and real authentication — anonymous 401
 ProblemDetails on every admin route, sign-in, logout, expired/forged/revoked tokens, 400/404/409
-shapes, server-side login rate limiting, and public routes staying anonymous. The architecture
-project turns the dependency direction above into executable checks.
+shapes, server-side login rate limiting, and public routes staying anonymous. The integration
+suite also races two first profile saves (one row remains and the last successful save wins) and a
+sign-in against a password change (the old password never leaves a valid session); unit tests pin
+the typed login options defaults/override and the CLI password contract. The architecture project
+turns the dependency direction above into executable checks.
 
 | Level | Project | What it checks |
 |---|---|---|
@@ -340,7 +358,11 @@ server-side cursor walk (including 20 + 1 and 20 + 20 + 1 pages); and Playwright
 server-rendered page against the real API and database. The CI frontend job starts PostgreSQL, runs
 the migrations, seeds the shipped content plus the 19-project pagination fixture, starts the API
 and runs the data-path specs without a skip, so the project beyond the first page is checked
-through Next.js → API → PostgreSQL. `E2E_SKIP_DATA_PATH=1` is the explicit local opt-out for the
+through Next.js → API → PostgreSQL. The admin spec runs against its own isolated stack — a
+separate `mysite_e2e_admin` database, its own API on :5055 and its own Next server on :3101 — so
+its mutable content never races the public specs and the owner's local account is not touched. Each
+admin test signs in for its own session and cleans up the project it created in a finally block,
+so the suite runs fully parallel. `E2E_SKIP_DATA_PATH=1` is the explicit local opt-out for the
 stack-free specs. The asynchronous Server Component itself is tested by no runner, which is why its
 data path is an end-to-end test. The frontend gates are the generated-client diff, lint, typecheck,
 build, `test` and `test:e2e`.

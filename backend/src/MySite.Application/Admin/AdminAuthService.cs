@@ -13,21 +13,32 @@ public sealed class AdminAuthService : IAdminAuthService
 
     private readonly IAdminAuthStore _store;
     private readonly TimeProvider _timeProvider;
+    private readonly IAdminUnitOfWork _unitOfWork;
 
-    public AdminAuthService(IAdminAuthStore store, TimeProvider timeProvider)
+    public AdminAuthService(
+        IAdminAuthStore store, TimeProvider timeProvider, IAdminUnitOfWork unitOfWork)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(unitOfWork);
         _store = store;
         _timeProvider = timeProvider;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<AdminLoginResult> LoginAsync(string? password, CancellationToken cancellationToken)
     {
+        // The account lock and the session insert share one transaction: a password change either
+        // happened before this sign-in (so the old password no longer verifies) or after it (so
+        // the new session is revoked with all the others).
+        await using var transaction = await _unitOfWork.BeginAsync(cancellationToken);
+        await _store.LockAccountAsync(cancellationToken);
+
         var account = await _store.GetAccountAsync(cancellationToken);
 
         if (account is null || string.IsNullOrEmpty(password))
         {
+            await transaction.CommitAsync(cancellationToken);
             PasswordHasher.VerifyDummy(password ?? string.Empty);
             return AdminLoginResult.Invalid();
         }
@@ -37,20 +48,18 @@ public sealed class AdminAuthService : IAdminAuthService
 
         if (!PasswordHasher.Verify(password, stored))
         {
+            await transaction.CommitAsync(cancellationToken);
             return AdminLoginResult.Invalid();
         }
 
-        // PostgreSQL timestamptz keeps microseconds; answer with the value the row actually stores.
-        var utcNow = _timeProvider.GetUtcNow().UtcDateTime;
-        var now = new DateTime(
-            utcNow.Ticks - (utcNow.Ticks % TimeSpan.TicksPerMicrosecond), utcNow.Kind);
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
         var token = AdminToken.Create();
         var session = AdminSession.Create(
             account.Id, AdminToken.Hash(token), now, now.Add(SessionLifetime));
+        var saved = await _store.CreateSessionAsync(session, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
-        await _store.CreateSessionAsync(session, cancellationToken);
-
-        return AdminLoginResult.Success(token, session.ExpiresAtUtc);
+        return AdminLoginResult.Success(token, saved.ExpiresAtUtc);
     }
 
     public async Task LogoutAsync(string? token, CancellationToken cancellationToken)
@@ -61,11 +70,15 @@ public sealed class AdminAuthService : IAdminAuthService
             return;
         }
 
+        await using var transaction = await _unitOfWork.BeginAsync(cancellationToken);
         var session = await _store.FindSessionAsync(hash, cancellationToken);
+
         if (session is not null)
         {
             await _store.RevokeSessionAsync(session.Id, cancellationToken);
         }
+
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task<DateTime?> ValidateSessionAsync(string? token, CancellationToken cancellationToken)

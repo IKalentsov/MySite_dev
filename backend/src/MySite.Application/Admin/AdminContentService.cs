@@ -1,4 +1,3 @@
-using MySite.Application.Content;
 using MySite.Contracts.Admin;
 using MySite.Domain.Content;
 
@@ -13,21 +12,21 @@ public sealed class AdminContentService : IAdminContentService
 {
     private readonly IAdminContentStore _store;
     private readonly TimeProvider _timeProvider;
+    private readonly IAdminUnitOfWork _unitOfWork;
 
-    public AdminContentService(IAdminContentStore store, TimeProvider timeProvider)
+    public AdminContentService(
+        IAdminContentStore store, TimeProvider timeProvider, IAdminUnitOfWork unitOfWork)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(unitOfWork);
         _store = store;
         _timeProvider = timeProvider;
+        _unitOfWork = unitOfWork;
     }
 
-    public async Task<AdminProfileResponse?> GetProfileAsync(CancellationToken cancellationToken)
-    {
-        var profile = await _store.GetProfileAsync(cancellationToken);
-
-        return profile is null ? null : MapProfile(profile);
-    }
+    public async Task<AdminProfileResponse?> GetProfileAsync(CancellationToken cancellationToken) =>
+        await _store.GetProfileAsync(cancellationToken);
 
     public async Task<AdminContentResult<AdminProfileResponse>> SaveProfileAsync(
         SaveAdminProfileRequest request, CancellationToken cancellationToken)
@@ -41,7 +40,10 @@ public sealed class AdminContentService : IAdminContentService
         }
 
         var draft = new ProfileDraft(ToProfileTexts(request.Translations!));
+
+        await using var transaction = await _unitOfWork.BeginAsync(cancellationToken);
         var saved = await _store.SaveProfileAsync(draft, Now(), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return AdminContentResults.Success(MapProfile(saved));
     }
@@ -50,7 +52,7 @@ public sealed class AdminContentService : IAdminContentService
     {
         var projects = await _store.ListProjectsAsync(cancellationToken);
 
-        return new AdminProjectListResponse([.. projects.Select(MapProject)]);
+        return new AdminProjectListResponse([.. projects]);
     }
 
     public async Task<AdminContentResult<AdminProjectResponse>> GetProjectAsync(
@@ -60,7 +62,7 @@ public sealed class AdminContentService : IAdminContentService
 
         return project is null
             ? AdminContentResults.NotFound<AdminProjectResponse>()
-            : AdminContentResults.Success(MapProject(project));
+            : AdminContentResults.Success(project);
     }
 
     public async Task<AdminContentResult<AdminProjectResponse>> CreateProjectAsync(
@@ -77,9 +79,18 @@ public sealed class AdminContentService : IAdminContentService
         // A new portfolio project is always a draft; publishing is an explicit later change.
         var draft = ToProjectDraft(
             request.Link!, request.Year, request.SortOrder, isPublished: false, request.Stack, request.Translations);
+
+        await using var transaction = await _unitOfWork.BeginAsync(cancellationToken);
         var outcome = await _store.CreateProjectAsync(draft, Now(), cancellationToken);
 
-        return ToProjectResult(outcome);
+        if (outcome.Status != AdminWriteStatus.Success)
+        {
+            return ToFailedProjectResult(outcome.Status);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return AdminContentResults.Success(MapProject(outcome.Entity!));
     }
 
     public async Task<AdminContentResult<AdminProjectResponse>> ReplaceProjectAsync(
@@ -95,24 +106,40 @@ public sealed class AdminContentService : IAdminContentService
 
         var draft = ToProjectDraft(
             request.Link!, request.Year, request.SortOrder, request.IsPublished, request.Stack, request.Translations);
+
+        await using var transaction = await _unitOfWork.BeginAsync(cancellationToken);
         var outcome = await _store.ReplaceProjectAsync(id, draft, Now(), cancellationToken);
 
-        return ToProjectResult(outcome);
+        if (outcome.Status != AdminWriteStatus.Success)
+        {
+            return ToFailedProjectResult(outcome.Status);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return AdminContentResults.Success(MapProject(outcome.Entity!));
     }
 
-    public Task<bool> DeleteProjectAsync(Guid id, CancellationToken cancellationToken) =>
-        _store.DeleteProjectAsync(id, cancellationToken);
+    public async Task<bool> DeleteProjectAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using var transaction = await _unitOfWork.BeginAsync(cancellationToken);
+        var deleted = await _store.DeleteProjectAsync(id, cancellationToken);
+
+        if (deleted)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return deleted;
+    }
 
     private DateTime Now() => _timeProvider.GetUtcNow().UtcDateTime;
 
-    private static AdminContentResult<AdminProjectResponse> ToProjectResult(AdminWriteOutcome outcome) =>
-        outcome.Status switch
-        {
-            AdminWriteStatus.Success => AdminContentResults.Success(MapProject(outcome.Entity!)),
-            AdminWriteStatus.NotFound => AdminContentResults.NotFound<AdminProjectResponse>(),
-            _ => AdminContentResults.Conflict<AdminProjectResponse>(
-                "link", "A portfolio project with this link already exists.")
-        };
+    private static AdminContentResult<AdminProjectResponse> ToFailedProjectResult(AdminWriteStatus status) =>
+        status == AdminWriteStatus.NotFound
+            ? AdminContentResults.NotFound<AdminProjectResponse>()
+            : AdminContentResults.Conflict<AdminProjectResponse>(
+                "link", "A portfolio project with this link already exists.");
 
     private static IReadOnlyList<ProfileText> ToProfileTexts(
         IReadOnlyDictionary<string, AdminProfileTranslation?> translations) =>

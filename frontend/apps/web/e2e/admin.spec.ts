@@ -1,21 +1,18 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { expect, request, test, type APIRequestContext, type Page } from "@playwright/test";
 
 import { adminCredentialsPath } from "./admin-credentials";
+import { adminApiBase, adminWebBase } from "./admin-stack";
 
 /**
  * The full owner path against the real Next.js, API and PostgreSQL stack: sign-in, session
  * cookie, draft/publish/unpublish/delete with the public page reflecting every saved state, the
  * Russian fallback, profile editing and server-side sign-out. The ephemeral password comes from
- * global setup; the original profile and every project created here are restored in afterAll.
+ * global setup. The whole spec runs against its own database, API and Next server, and every test
+ * signs in for its own session; the project test removes the project it created in a finally block.
  */
-const apiBase = process.env.API_BASE_URL ?? "http://localhost:5054";
-const webBase = "http://127.0.0.1:3100";
-const createdLink = "https://example.com/e2e-admin-project";
-const projectTitleRu = "E2E админский проект";
-const projectTitleEn = "E2E admin project";
-
 const skipWithoutLocalStack = () =>
   test.skip(
     process.env.E2E_SKIP_DATA_PATH === "1",
@@ -23,13 +20,8 @@ const skipWithoutLocalStack = () =>
   );
 
 test.describe("administration panel", () => {
-  test.describe.configure({ mode: "serial" });
-
   let password = "";
   let api: APIRequestContext;
-  let token = "";
-  let originalProfile: { translations: Record<string, { headline: string; about: string }> } | null =
-    null;
 
   test.beforeAll(async () => {
     const credentials = JSON.parse(readFileSync(adminCredentialsPath(), "utf8")) as {
@@ -41,66 +33,30 @@ test.describe("administration panel", () => {
       throw new Error("The ephemeral owner password was not prepared by global setup.");
     }
 
-    api = await request.newContext({ baseURL: apiBase });
-    const login = await api.post("/api/v1/admin/session", { data: { password } });
-    expect(login.status()).toBe(200);
-    token = ((await login.json()) as { token: string }).token;
-
-    const profile = await api.get("/api/v1/admin/profile", {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-
-    if (profile.status() === 200) {
-      originalProfile = (await profile.json()) as {
-        translations: Record<string, { headline: string; about: string }>;
-      };
-    }
+    api = await request.newContext({ baseURL: adminApiBase });
   });
 
   test.afterAll(async () => {
-    if (!api || !token) {
-      return;
-    }
-
-    // The sign-out test revokes the token created in beforeAll, so obtain a fresh one for cleanup.
-    const freshLogin = await api.post("/api/v1/admin/session", { data: { password } });
-
-    if (freshLogin.status() === 200) {
-      token = ((await freshLogin.json()) as { token: string }).token;
-    }
-
-    const headers = { Authorization: `Bearer ${token}` };
-
-    if (originalProfile) {
-      const restore = await api.put("/api/v1/admin/profile", {
-        headers,
-        data: { translations: originalProfile.translations },
-      });
-      expect(restore.status()).toBe(200);
-    }
-
-    const list = await api.get("/api/v1/admin/projects", { headers });
-    expect(list.status()).toBe(200);
-    const projects = ((await list.json()) as { items: { id: string; link: string }[] }).items;
-
-    for (const project of projects.filter((item) => item.link === createdLink)) {
-      const deleted = await api.delete(`/api/v1/admin/projects/${project.id}`, { headers });
-      expect([204, 404]).toContain(deleted.status());
-    }
-
     await api.dispose();
   });
 
-  async function signInWithSession(page: Page): Promise<void> {
+  /** Creates a fresh isolated session for this test so no test depends on another test's token. */
+  async function signInWithSession(page: Page): Promise<string> {
+    const login = await api.post("/api/v1/admin/session", { data: { password } });
+    expect(login.status()).toBe(200);
+    const sessionToken = ((await login.json()) as { token: string }).token;
+
     await page.context().addCookies([
       {
         name: "admin_session",
-        value: token,
-        url: `${webBase}/admin`,
+        value: sessionToken,
+        url: `${adminWebBase}/admin`,
         httpOnly: true,
         sameSite: "Lax",
       },
     ]);
+
+    return sessionToken;
   }
 
   test("anonymous visitors see the login, a wrong password is rejected and the right one opens the list", async ({
@@ -135,7 +91,7 @@ test.describe("administration panel", () => {
 
     const documentCookie = await page.evaluate(() => document.cookie);
     expect(documentCookie).not.toContain("admin_session");
-    expect(page.url()).not.toContain(token);
+    expect(page.url()).not.toContain(session?.value ?? "admin_session");
 
     // The session carries across admin screens.
     await page.getByRole("link", { name: "Профиль" }).click();
@@ -147,78 +103,104 @@ test.describe("administration panel", () => {
     page,
   }) => {
     skipWithoutLocalStack();
-    await signInWithSession(page);
-    await page.goto("/admin");
+    const createdLink = `https://example.com/e2e-admin-project-${randomUUID()}`;
+    const projectTitleRu = "E2E админский проект";
+    const projectTitleEn = "E2E admin project";
+    const sessionToken = await signInWithSession(page);
 
-    await page.getByRole("link", { name: "Новый проект" }).click();
-    await expect(page).toHaveURL(/\/admin\/projects\/new$/);
-    await expect(page.getByText(/Новый проект сохраняется как черновик/)).toBeVisible();
+    try {
+      await page.goto("/admin");
 
-    await page.getByLabel("Ссылка").fill(createdLink);
-    await page.getByLabel("Год", { exact: true }).fill("2026");
-    await page.getByLabel("Порядок в году", { exact: true }).fill("0");
-    await page.getByRole("button", { name: "Добавить технологию" }).click();
-    await page.getByLabel("Технология 1").fill("C#");
-    await page.getByRole("button", { name: "Добавить технологию" }).click();
-    await page.getByLabel("Технология 2").fill("PostgreSQL");
-    await page.getByLabel("Название на русском").fill(projectTitleRu);
-    await page.getByLabel("Краткое описание на русском").fill("Описание e2e проекта");
-    await page.getByRole("button", { name: "Добавить английский перевод" }).click();
-    await page.getByLabel("Название на английском").fill(projectTitleEn);
-    await page.getByLabel("Краткое описание на английском").fill("E2E admin summary");
+      await page.getByRole("link", { name: "Новый проект" }).click();
+      await expect(page).toHaveURL(/\/admin\/projects\/new$/);
+      await expect(page.getByText(/Новый проект сохраняется как черновик/)).toBeVisible();
 
-    await page.getByRole("button", { name: "Создать проект" }).click();
-    await expect(page).toHaveURL(/\/admin\/projects\/[0-9a-f-]+\?created=1$/);
-    await expect(page.getByRole("status")).toContainText("Проект создан как черновик");
-    const editorUrl = page.url();
+      await page.getByLabel("Ссылка").fill(createdLink);
+      await page.getByLabel("Год", { exact: true }).fill("2026");
+      await page.getByLabel("Порядок в году", { exact: true }).fill("0");
+      await page.getByRole("button", { name: "Добавить технологию" }).click();
+      await page.getByLabel("Технология 1").fill("C#");
+      await page.getByRole("button", { name: "Добавить технологию" }).click();
+      await page.getByLabel("Технология 2").fill("PostgreSQL");
+      await page.getByLabel("Название на русском").fill(projectTitleRu);
+      await page.getByLabel("Краткое описание на русском").fill("Описание e2e проекта");
+      await page.getByRole("button", { name: "Добавить английский перевод" }).click();
+      await page.getByLabel("Название на английском").fill(projectTitleEn);
+      await page.getByLabel("Краткое описание на английском").fill("E2E admin summary");
 
-    await page.goto("/ru");
-    await expect(page.getByRole("heading", { level: 3, name: projectTitleRu })).toHaveCount(0);
+      await page.getByRole("button", { name: "Создать проект" }).click();
+      await expect(page).toHaveURL(/\/admin\/projects\/[0-9a-f-]+\?created=1$/);
+      await expect(page.getByRole("status")).toContainText("Проект создан как черновик");
+      const editorUrl = page.url();
 
-    await page.goto(editorUrl);
-    await page.getByLabel("Опубликован — виден посетителям").check();
-    await page.getByRole("button", { name: "Сохранить изменения" }).click();
-    await expect(page.getByText("Изменения сохранены.")).toBeVisible();
+      await page.goto("/ru");
+      await expect(page.getByRole("heading", { level: 3, name: projectTitleRu })).toHaveCount(0);
 
-    await page.goto("/ru");
-    await expect(page.getByRole("heading", { level: 3, name: projectTitleRu })).toBeVisible();
-    await page.goto("/en");
-    await expect(page.getByRole("heading", { level: 3, name: projectTitleEn })).toBeVisible();
+      await page.goto(editorUrl);
+      await page.getByLabel("Опубликован — виден посетителям").check();
+      await page.getByRole("button", { name: "Сохранить изменения" }).click();
+      await expect(page.getByText("Изменения сохранены.")).toBeVisible();
 
-    await page.goto(editorUrl);
-    await page.getByRole("button", { name: "Убрать английский перевод" }).click();
-    await page.getByRole("button", { name: "Сохранить изменения" }).click();
-    await expect(page.getByText("Изменения сохранены.")).toBeVisible();
+      await page.goto("/ru");
+      await expect(page.getByRole("heading", { level: 3, name: projectTitleRu })).toBeVisible();
+      await page.goto("/en");
+      await expect(page.getByRole("heading", { level: 3, name: projectTitleEn })).toBeVisible();
 
-    await page.goto("/en");
-    await expect(page.getByRole("heading", { level: 3, name: projectTitleRu })).toBeVisible();
-    await expect(page.getByRole("heading", { level: 3, name: projectTitleEn })).toHaveCount(0);
+      await page.goto(editorUrl);
+      await page.getByRole("button", { name: "Убрать английский перевод" }).click();
+      await page.getByRole("button", { name: "Сохранить изменения" }).click();
+      await expect(page.getByText("Изменения сохранены.")).toBeVisible();
 
-    await page.goto(editorUrl);
-    await page.getByLabel("Опубликован — виден посетителям").uncheck();
-    await page.getByRole("button", { name: "Сохранить изменения" }).click();
-    await expect(page.getByText("Изменения сохранены.")).toBeVisible();
+      await page.goto("/en");
+      await expect(page.getByRole("heading", { level: 3, name: projectTitleRu })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 3, name: projectTitleEn })).toHaveCount(0);
 
-    await page.goto("/ru");
-    await expect(page.getByRole("heading", { level: 3, name: projectTitleRu })).toHaveCount(0);
+      await page.goto(editorUrl);
+      await page.waitForLoadState("networkidle");
+      await page.getByLabel("Опубликован — виден посетителям").uncheck();
+      await page.getByRole("button", { name: "Сохранить изменения" }).click();
+      await expect(page.getByText("Изменения сохранены.")).toBeVisible();
 
-    await page.goto("/admin");
-    const card = page.getByRole("article").filter({ hasText: projectTitleRu });
-    await expect(card.getByText("Черновик")).toBeVisible();
-    await card.getByRole("button", { name: `Удалить проект: ${projectTitleRu}` }).click();
-    const confirmation = page.getByRole("group", {
-      name: `Подтверждение удаления: ${projectTitleRu}`,
-    });
-    await expect(confirmation).toContainText("безвозвратно");
-    await confirmation.getByRole("button", { name: "Да, удалить" }).click();
+      const afterUnpublish = await api.get("/api/v1/admin/projects", {
+        headers: { Authorization: `Bearer ${sessionToken}` },
+      });
+      const storedAfterUnpublish = (
+        (await afterUnpublish.json()) as { items: { link: string; isPublished: boolean }[] }
+      ).items.find((item) => item.link === createdLink);
+      expect(storedAfterUnpublish?.isPublished).toBe(false);
 
-    await expect(page).toHaveURL(/\/admin$/);
-    await expect(page.getByRole("heading", { level: 2, name: projectTitleRu })).toHaveCount(0);
+      await page.goto("/ru");
+      await expect(page.getByRole("heading", { level: 3, name: projectTitleRu })).toHaveCount(0);
 
-    await page.goto("/ru");
-    await expect(page.getByRole("heading", { level: 3, name: projectTitleRu })).toHaveCount(0);
-    await page.goto("/en");
-    await expect(page.getByRole("heading", { level: 3, name: projectTitleRu })).toHaveCount(0);
+      await page.goto("/admin");
+      const card = page.getByRole("article").filter({ hasText: projectTitleRu });
+      await expect(card.getByText("Черновик")).toBeVisible();
+      await card.getByRole("button", { name: `Удалить проект: ${projectTitleRu}` }).click();
+      const confirmation = page.getByRole("group", {
+        name: `Подтверждение удаления: ${projectTitleRu}`,
+      });
+      await expect(confirmation).toContainText("безвозвратно");
+      await confirmation.getByRole("button", { name: "Да, удалить" }).click();
+
+      await expect(page).toHaveURL(/\/admin$/);
+      await expect(page.getByRole("heading", { level: 2, name: projectTitleRu })).toHaveCount(0);
+
+      await page.goto("/ru");
+      await expect(page.getByRole("heading", { level: 3, name: projectTitleRu })).toHaveCount(0);
+      await page.goto("/en");
+      await expect(page.getByRole("heading", { level: 3, name: projectTitleRu })).toHaveCount(0);
+    } finally {
+      const headers = { Authorization: `Bearer ${sessionToken}` };
+      const list = await api.get("/api/v1/admin/projects", { headers });
+
+      if (list.status() === 200) {
+        const projects = ((await list.json()) as { items: { id: string; link: string }[] }).items;
+
+        for (const project of projects.filter((item) => item.link === createdLink)) {
+          await api.delete(`/api/v1/admin/projects/${project.id}`, { headers });
+        }
+      }
+    }
   });
 
   test("a saved profile is visible on the public page after a refresh", async ({ page }) => {
@@ -240,12 +222,12 @@ test.describe("administration panel", () => {
     page,
   }) => {
     skipWithoutLocalStack();
-    await signInWithSession(page);
+    const sessionToken = await signInWithSession(page);
     await page.goto("/admin");
     await expect(page.getByRole("heading", { name: "Портфолио-проекты" })).toBeVisible();
 
     const response = await api.get("/api/v1/admin/session", {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${sessionToken}` },
     });
     expect(response.status()).toBe(200);
 
@@ -254,7 +236,7 @@ test.describe("administration panel", () => {
     await expect(page.getByText("Вы вышли из админки.")).toBeVisible();
 
     const revoked = await api.get("/api/v1/admin/session", {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${sessionToken}` },
     });
     expect(revoked.status()).toBe(401);
 

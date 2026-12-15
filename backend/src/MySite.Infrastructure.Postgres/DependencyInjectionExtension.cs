@@ -44,6 +44,7 @@ public static class DependencyInjectionExtension
             .UseSnakeCaseNamingConvention());
 
         services.AddScoped<IContentRepository, ContentRepository>();
+        services.AddScoped<IAdminUnitOfWork, AdminUnitOfWork>();
         services.AddScoped<IAdminAuthStore, AdminAuthRepository>();
         services.AddScoped<IAdminContentStore, AdminContentRepository>();
         services.AddScoped<IContentSeedWriter, ContentSeedWriter>();

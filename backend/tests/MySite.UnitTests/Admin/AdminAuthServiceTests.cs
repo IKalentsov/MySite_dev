@@ -28,7 +28,7 @@ public sealed class AdminAuthServiceTests
             .Returns(Task.FromResult(OwnerAccount.Create(
                 Guid.NewGuid(), "placeholder", "placeholder", 1, Start.UtcDateTime, Start.UtcDateTime)));
 
-        var account = new AdminAccountService(_store, _time);
+        var account = new AdminAccountService(_store, _time, new TestUnitOfWork());
         var result = await account.SetPasswordAsync(Password, TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
@@ -39,7 +39,7 @@ public sealed class AdminAuthServiceTests
         Assert.True(captured.Iterations >= 200_000);
         Assert.False(string.Equals(Password, captured.Hash, StringComparison.Ordinal));
 
-        var second = new AdminAccountService(_store, _time);
+        var second = new AdminAccountService(_store, _time, new TestUnitOfWork());
         await second.SetPasswordAsync(Password, TestContext.Current.CancellationToken);
         await _store.Received(2).SetPasswordAsync(
             Arg.Any<PasswordCredential>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
@@ -52,7 +52,7 @@ public sealed class AdminAuthServiceTests
     [InlineData(null)]
     public async Task PasswordShorterThanTwelveCharactersIsRejected(string? password)
     {
-        var account = new AdminAccountService(_store, _time);
+        var account = new AdminAccountService(_store, _time, new TestUnitOfWork());
 
         var result = await account.SetPasswordAsync(password, TestContext.Current.CancellationToken);
 
@@ -68,10 +68,14 @@ public sealed class AdminAuthServiceTests
             .Returns(Task.FromResult<OwnerAccount?>(AccountWith(credential)));
 
         AdminSession? captured = null;
-        _store.When(store => store.CreateSessionAsync(Arg.Any<AdminSession>(), Arg.Any<CancellationToken>()))
-            .Do(call => captured = call.Arg<AdminSession>());
+        _store.CreateSessionAsync(Arg.Any<AdminSession>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                captured = call.Arg<AdminSession>();
+                return Task.FromResult(captured);
+            });
 
-        var service = new AdminAuthService(_store, _time);
+        var service = new AdminAuthService(_store, _time, new TestUnitOfWork());
         var result = await service.LoginAsync(Password, TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
@@ -91,7 +95,7 @@ public sealed class AdminAuthServiceTests
         _store.GetAccountAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<OwnerAccount?>(AccountWith(credential)));
 
-        var service = new AdminAuthService(_store, _time);
+        var service = new AdminAuthService(_store, _time, new TestUnitOfWork());
         var result = await service.LoginAsync("not-the-password", TestContext.Current.CancellationToken);
 
         Assert.False(result.Succeeded);
@@ -104,7 +108,7 @@ public sealed class AdminAuthServiceTests
     {
         _store.GetAccountAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<OwnerAccount?>(null));
 
-        var service = new AdminAuthService(_store, _time);
+        var service = new AdminAuthService(_store, _time, new TestUnitOfWork());
         var result = await service.LoginAsync(Password, TestContext.Current.CancellationToken);
 
         Assert.False(result.Succeeded);
@@ -120,7 +124,7 @@ public sealed class AdminAuthServiceTests
         _store.FindSessionAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<AdminSession?>(session));
 
-        var service = new AdminAuthService(_store, _time);
+        var service = new AdminAuthService(_store, _time, new TestUnitOfWork());
 
         Assert.Equal(session.ExpiresAtUtc, await service.ValidateSessionAsync("token", TestContext.Current.CancellationToken));
 
@@ -138,7 +142,7 @@ public sealed class AdminAuthServiceTests
         _store.FindSessionAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<AdminSession?>(null));
 
-        var service = new AdminAuthService(_store, _time);
+        var service = new AdminAuthService(_store, _time, new TestUnitOfWork());
 
         Assert.Null(await service.ValidateSessionAsync("forged", TestContext.Current.CancellationToken));
         Assert.Null(await service.ValidateSessionAsync(null, TestContext.Current.CancellationToken));
@@ -154,7 +158,7 @@ public sealed class AdminAuthServiceTests
         _store.FindSessionAsync(TokenHash(token), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<AdminSession?>(session));
 
-        var service = new AdminAuthService(_store, _time);
+        var service = new AdminAuthService(_store, _time, new TestUnitOfWork());
         await service.LogoutAsync(token, TestContext.Current.CancellationToken);
 
         await _store.Received(1).RevokeSessionAsync(session.Id, Arg.Any<CancellationToken>());
@@ -166,7 +170,7 @@ public sealed class AdminAuthServiceTests
         _store.FindSessionAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<AdminSession?>(null));
 
-        var service = new AdminAuthService(_store, _time);
+        var service = new AdminAuthService(_store, _time, new TestUnitOfWork());
         await service.LogoutAsync("unknown", TestContext.Current.CancellationToken);
 
         await _store.DidNotReceiveWithAnyArgs().RevokeSessionAsync(Guid.Empty, TestContext.Current.CancellationToken);
@@ -182,7 +186,7 @@ public sealed class AdminAuthServiceTests
             .Returns(Task.FromResult(OwnerAccount.Create(
                 Guid.NewGuid(), "placeholder", "placeholder", 1, Start.UtcDateTime, Start.UtcDateTime)));
 
-        var account = new AdminAccountService(_store, _time);
+        var account = new AdminAccountService(_store, _time, new TestUnitOfWork());
         await account.SetPasswordAsync(password, TestContext.Current.CancellationToken);
 
         return captured!;

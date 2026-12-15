@@ -12,11 +12,14 @@
   },
   "dependencies": {
     "@mysite/api-client": "workspace:*",
+    "@hookform/resolvers": "catalog:",
     "@mysite/ui": "workspace:*",
     "next": "catalog:",
     "next-themes": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "react-hook-form": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@mysite/tsconfig": "workspace:*",

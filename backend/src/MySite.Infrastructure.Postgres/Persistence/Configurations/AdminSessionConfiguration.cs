@@ -17,6 +17,7 @@ public class AdminSessionConfiguration : IEntityTypeConfiguration<AdminSession>
 
         builder.Property(session => session.TokenHash).HasMaxLength(64).IsRequired();
         builder.Property(session => session.CreatedAtUtc).IsRequired();
+        builder.Property(session => session.UpdatedAtUtc).IsRequired().HasDefaultValueSql("now()");
         builder.Property(session => session.ExpiresAtUtc).IsRequired();
 
         builder.HasIndex(session => session.TokenHash).IsUnique();

@@ -85,6 +85,48 @@ public sealed class AdminContentTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ConcurrentFirstProfileSavesKeepOneProfileAndTheLastSaveWins()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        const string FirstHeadline = "Первый конкурентный заголовок";
+        const string SecondHeadline = "Второй конкурентный заголовок";
+        var start = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completionOrder = new List<string>();
+
+        async Task SaveAsync(string headline)
+        {
+            await start.Task;
+            await using var scope = _provider!.CreateAsyncScope();
+            var service = scope.ServiceProvider.GetRequiredService<IAdminContentService>();
+            var result = await service.SaveProfileAsync(
+                ProfileRequest(ruHeadline: headline, ruAbout: "Текст о себе"), ct);
+            Assert.Equal(AdminContentStatus.Success, result.Status);
+            lock (completionOrder)
+            {
+                completionOrder.Add(headline);
+            }
+        }
+
+        var first = SaveAsync(FirstHeadline);
+        var second = SaveAsync(SecondHeadline);
+        start.SetResult(true);
+        await Task.WhenAll(first, second);
+
+        Assert.Equal(2, completionOrder.Count);
+
+        await using var context = _fixture.CreateContext();
+        Assert.Equal(1, await context.OwnerProfiles.CountAsync(ct));
+        var storedHeadline = await context.Set<OwnerProfileTranslation>()
+            .Where(translation => translation.Locale == Locale.Ru)
+            .Select(translation => translation.Headline)
+            .SingleAsync(ct);
+        Assert.Equal(completionOrder[^1], storedHeadline);
+
+        var readBack = await ScopedAsync((service, token) => service.GetProfileAsync(token));
+        Assert.Equal(completionOrder[^1], readBack!.Translations["ru"].Headline);
+    }
+
+    [Fact]
     public async Task InvalidProfileSaveDoesNotChangeTheStoredProfile()
     {
         await ScopedAsync((service, ct) => service.SaveProfileAsync(ProfileRequest(), ct));

@@ -7,12 +7,17 @@ namespace MySite.Infrastructure.Postgres.Persistence.Repositories;
 /// <summary>Persists the single owner account and the owner's sessions.</summary>
 internal sealed class AdminAuthRepository : IAdminAuthStore
 {
+    private const string AccountLockSql = "SELECT pg_advisory_xact_lock(742560913)";
+
     private readonly MySiteDbContext _context;
 
     public AdminAuthRepository(MySiteDbContext context)
     {
         _context = context;
     }
+
+    public async Task LockAccountAsync(CancellationToken cancellationToken) =>
+        await _context.Database.ExecuteSqlRawAsync(AccountLockSql, cancellationToken);
 
     public async Task<OwnerAccount?> GetAccountAsync(CancellationToken cancellationToken) =>
         await _context.OwnerAccounts
@@ -23,11 +28,7 @@ internal sealed class AdminAuthRepository : IAdminAuthStore
     public async Task<OwnerAccount> SetPasswordAsync(
         PasswordCredential credential, DateTime utcNow, CancellationToken cancellationToken)
     {
-        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
-
-        // Serialise concurrent password commands so the single-account invariant also holds on an
-        // empty database: the transaction-scoped advisory lock is released on commit or rollback.
-        await _context.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(742560913)", cancellationToken);
+        var now = DatabaseTime.FromUtc(utcNow);
 
         var account = await _context.OwnerAccounts
             .OrderBy(existing => existing.CreatedAtUtc)
@@ -36,26 +37,31 @@ internal sealed class AdminAuthRepository : IAdminAuthStore
         if (account is null)
         {
             account = OwnerAccount.Create(
-                Guid.NewGuid(), credential.Hash, credential.Salt, credential.Iterations, utcNow, utcNow);
+                Guid.NewGuid(), credential.Hash, credential.Salt, credential.Iterations, now, now);
             _context.OwnerAccounts.Add(account);
         }
         else
         {
-            account.ChangePassword(credential.Hash, credential.Salt, credential.Iterations, utcNow);
+            account.ChangePassword(credential.Hash, credential.Salt, credential.Iterations, now);
         }
 
         // A new password ends every previous sign-in.
         await _context.AdminSessions.ExecuteDeleteAsync(cancellationToken);
         await _context.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
 
         return account;
     }
 
-    public async Task CreateSessionAsync(AdminSession session, CancellationToken cancellationToken)
+    public async Task<AdminSession> CreateSessionAsync(
+        AdminSession session, CancellationToken cancellationToken)
     {
         _context.AdminSessions.Add(session);
         await _context.SaveChangesAsync(cancellationToken);
+
+        // Read the row back so the answer carries the timestamp precision the database stored.
+        return await _context.AdminSessions
+            .AsNoTracking()
+            .SingleAsync(stored => stored.Id == session.Id, cancellationToken);
     }
 
     public async Task<AdminSession?> FindSessionAsync(

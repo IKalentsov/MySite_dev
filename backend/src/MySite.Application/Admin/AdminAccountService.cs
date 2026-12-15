@@ -7,13 +7,17 @@ public sealed class AdminAccountService : IAdminAccountService
 
     private readonly IAdminAuthStore _store;
     private readonly TimeProvider _timeProvider;
+    private readonly IAdminUnitOfWork _unitOfWork;
 
-    public AdminAccountService(IAdminAuthStore store, TimeProvider timeProvider)
+    public AdminAccountService(
+        IAdminAuthStore store, TimeProvider timeProvider, IAdminUnitOfWork unitOfWork)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(unitOfWork);
         _store = store;
         _timeProvider = timeProvider;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<PasswordSetResult> SetPasswordAsync(
@@ -26,7 +30,11 @@ public sealed class AdminAccountService : IAdminAccountService
         }
 
         var credential = PasswordHasher.Hash(password);
+
+        await using var transaction = await _unitOfWork.BeginAsync(cancellationToken);
+        await _store.LockAccountAsync(cancellationToken);
         await _store.SetPasswordAsync(credential, _timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return PasswordSetResult.Success();
     }

@@ -16,7 +16,7 @@ partial class MySiteDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215013228_AdminProjectListOrderIndex";
+    public override string LastMigrationId => "20261215215422_AdminSessionUpdatedAtAndProfileSingleton";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -38,12 +38,22 @@ partial class MySiteDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at_utc");
 
+                b.Property<int>("SingletonKey")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(1)
+                    .HasColumnName("singleton_key");
+
                 b.Property<DateTime>("UpdatedAtUtc")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("updated_at_utc");
 
                 b.HasKey("Id")
                     .HasName("pk_owner_profiles");
+
+                b.HasIndex("SingletonKey")
+                    .IsUnique()
+                    .HasDatabaseName("ux_owner_profiles_singleton");
 
                 b.ToTable("owner_profiles");
             });
@@ -231,6 +241,12 @@ partial class MySiteDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)")
                     .HasColumnName("token_hash");
+
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at_utc")
+                    .HasDefaultValueSql("now()");
 
                 b.HasKey("Id")
                     .HasName("pk_admin_sessions");
