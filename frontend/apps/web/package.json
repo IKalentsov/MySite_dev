@@ -34,7 +34,6 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "@vitejs/plugin-react": "catalog:",
-    "vite-tsconfig-paths": "catalog:",
     "vitest": "catalog:"
   }
 }
