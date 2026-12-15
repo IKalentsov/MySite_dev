@@ -46,7 +46,7 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.401
+          dotnet-version: 11.0.101
 
       - name: Restore
         run: dotnet restore MySite.slnx

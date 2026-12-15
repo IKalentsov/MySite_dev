@@ -69,7 +69,7 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.401
+          dotnet-version: 11.0.101
 
       - name: Install
         run: pnpm install --frozen-lockfile
@@ -107,7 +107,7 @@ jobs:
         run: |
           dotnet restore MySite.slnx
           dotnet build MySite.slnx --no-restore -m:1
-          dotnet tool install --global dotnet-ef --version 10.0.9 || dotnet tool update --global dotnet-ef --version 10.0.9
+          dotnet tool install --global dotnet-ef --version 11.0.1 || dotnet tool update --global dotnet-ef --version 11.0.1
           export PATH="$PATH:$HOME/.dotnet/tools"
           dotnet ef database update -p src/MySite.Infrastructure.Postgres -s src/MySite.Web
           dotnet run --project src/MySite.Web --no-build -- seed --file "$GITHUB_WORKSPACE/backend/content/site-content.json"
