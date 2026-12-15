@@ -17,7 +17,7 @@ with the user before the edit; the executor of a task does not rewrite the docum
 ## What to check
 
 Concrete paths, layers and prohibitions come from the **active project** (`ARCHITECTURE.md`,
-`.dsh/AGENTS.md`, `WORKFLOW.md`), not from memory:
+`CODING_STANDARDS.md`, `WORKFLOW.md`), not from memory:
 
 - the actual project and folder layout matches `ARCHITECTURE.md`;
 - the dependency direction between layers is intact;

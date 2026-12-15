@@ -33,5 +33,7 @@ project's own name for the code.
 **Страница «обо мне»** — the landing content: who the owner is and what he is like as a developer.
 Not a CV and not a list of technologies; the list of work is its own thing.
 
-**Админка** — the future private interface where the owner manages the site's content. Authentication
-will be written for it from scratch ([ADR-0006](docs/adr/0006-identity-stack-removed.md)).
+**Админка** — the private Russian-language interface at `/admin` where the owner manages the
+site's content. Only the owner signs in, with a password set by a local command; the browser holds
+an HttpOnly session cookie ([ADR-0008](docs/adr/0008-owner-admin-panel-and-sessions.md)).
+Not a CMS: there is one profile and a list of portfolio projects, nothing else.

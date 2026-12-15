@@ -1,11 +1,15 @@
 # The frontend stack: exact versions and what they require
 
+> Historical research note, not current instructions. Versions have since moved; the pinned set is
+> the catalog in `frontend/pnpm-workspace.yaml`. Current decisions:
+> [ADR-0004](../adr/0004-nextjs-app-router-and-fsd-frontend.md) and [`ARCHITECTURE.md`](../../ARCHITECTURE.md).
+
 The question: what are the current stable versions of the tools this project's frontend is built
 from, are they compatible with each other, do pnpm workspace packages need
 `transpilePackages`, what exactly gets pinned and where, and how is the dark theme actually done
 today? This note holds the evidence and the sources; the decision itself belongs to
 [ADR-0004](../adr/0004-nextjs-app-router-and-fsd-frontend.md) and the frontend rules in
-`.dsh/AGENTS.md`.
+`CODING_STANDARDS.md`.
 
 Method: every version below comes from the npm registry as it is published by the maintaining
 organisation (`https://registry.npmjs.org/<package>/latest` — the manifest the package manager
@@ -269,7 +273,7 @@ reaches the app's stylesheet, which is an `@import` question, not a transpilatio
 
 ### What is pinned, and where
 
-The project rule (`.dsh/AGENTS.md`) is "**A package version is stated in exactly one place**" and
+The project rule (`CODING_STANDARDS.md`) is "**A package version is stated in exactly one place**" and
 "**Versions are pinned exactly.** Floating tags, ranges and `latest` are out." The relevant
 mechanics, from pnpm's own documentation:
 

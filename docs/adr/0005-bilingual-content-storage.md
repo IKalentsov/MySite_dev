@@ -33,8 +33,8 @@ its own table, and its texts in a `<entity>_translations` table keyed by `(entit
 - **The API takes an explicit `locale`, and ignores `Accept-Language`.** The site's locale is a fact
   about the URL, not about the browser: after a visitor flips the switch to English, their browser
   still advertises Russian. An explicit parameter is also cacheable per URL and trivial to test.
-- **The public routes are `/[lang]/...`.** That is the shape the Next.js guide recommends for
-  internationalised routing, with the locale detected from `Accept-Language` on the way in and every
-  route nested under `app/[lang]/`.
+- **The public routes are `/[lang]`.** Every page is nested under `app/[lang]/`. The locale comes
+  from the URL only: `/` redirects permanently to `/ru` without consulting `Accept-Language`, no
+  cookie or storage holds it, and the switch is two plain links.
 - The administration panel owes the owner per-locale editing: two text fields for a project, and a
   visible way to see which translations are still missing.

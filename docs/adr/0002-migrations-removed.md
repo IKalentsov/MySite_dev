@@ -1,4 +1,4 @@
-# EF Core migrations were removed and the schema starts from scratch
+# EF Core migrations start from scratch: the old migration was removed
 
 The repository carried one migration, `20250504150709_InitialCommit`, describing a users table
 built for an earlier version of the project. It was deleted instead of being carried through the

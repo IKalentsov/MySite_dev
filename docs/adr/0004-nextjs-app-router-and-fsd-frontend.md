@@ -1,5 +1,7 @@
 # The frontend is Next.js with the App Router and Feature-Sliced Design
 
+Accepted: 2026-10-07. Last updated: 2026-12-15.
+
 The harness base's reference frontend is a Vite SPA in a pnpm monorepo. This project overrides
 that. The site is built on Next.js with the App Router, TypeScript, Tailwind CSS and shadcn/ui,
 with the code organised by Feature-Sliced Design. Owner's decision, 2026-10-07: the site is meant
@@ -20,18 +22,38 @@ The base's frontend principles were written for an SPA, so they split in two. Th
 half — the four mandatory screen states, WCAG 2.2 AA, the import direction between layers, the
 quality gates, the test levels — keeps its force. The half that named Vite, React Router, a pnpm
 `apps/` monorepo, nuqs and Zustand has been rewritten for the App Router and FSD in
-`.dsh/AGENTS.md`.
+`CODING_STANDARDS.md`.
 
-Two things the base never decided are now genuinely open, and they are marked as open questions in
-`.dsh/AGENTS.md` rather than guessed:
+## Choices settled during the first build
 
-- **Data fetching.** "A query library only" was a rule about a browser-only application. Server
-  Components make server-side fetching, a query library and a mix all defensible, and the choice
-  shapes every screen.
-- **Where components live.** shadcn/ui copies components into the repository, which makes them
-  project code subject to the quality gates; whether they sit in the design system or inside the
-  FSD layers is open.
+These questions were open when this ADR was written. They are now implemented; `ARCHITECTURE.md`
+describes the resulting structure, and the dated evidence is in the linked research notes.
 
-FSD names its top layer `app`, which collides with the App Router's `app/` directory. How the two
-are kept apart is a third open question; the answer changes every import path in the project, so
-it is worth settling before the first component is written.
+- **Data fetching and the test boundary.** The first screen is rendered on the server. A thin
+  server-side function in the page slice (`_pages/home/api/get-home-content.ts`) is the only caller
+  of the API client and returns the data for the screen; the synchronous view takes it as props and
+  owns the screen states. There is no query library: the data is read-only and server-side, and a
+  client cache or state layer would not earn its place. Responses are not cached. Vitest covers the
+  synchronous view and the client; Playwright covers the server data path. No runner executes an
+  `async` Server Component directly, which is why that path is tested end-to-end.
+- **Components live in `packages/ui`.** shadcn/ui copies its components into the repository, so the
+  design system owns the primitives, `cn`, the tokens and the styles; app-specific composition
+  lives in the FSD layers of `apps/web`. `packages/ui` exposes only `src/index.ts` and
+  `src/styles/globals.css`; deep imports are blocked by the package's `exports` map and by ESLint.
+- **The App Router's `app/` directory is the composition root.** Routes live in
+  `apps/web/src/app/`; the FSD layers live in
+  `apps/web/src/{_pages,widgets,features,entities,shared}`. There is no separate FSD `app` layer,
+  and the FSD `pages` layer is `_pages`, because `src/pages` is the Pages Router directory.
+- **Tokens live in `packages/ui/src/styles/globals.css`** under Tailwind 4 `@theme`, with the
+  semantic variables in `:root`/`.dark`; the dark theme is `@custom-variant dark` plus `next-themes`.
+- **The API client is generated from the committed OpenAPI document.** `openapi-typescript` emits
+  the types and `openapi-fetch` supplies the typed `fetch` wrapper; there is no generated runtime
+  beyond that small wrapper. The backend schema and the generated types are committed and CI
+  regenerates both to catch drift. Only the `pages` layer may import the client. The stack choice,
+  rejected alternatives and the TypeScript 6 peer caveat are in
+  [`docs/research/frontend-api-client.md`](../research/frontend-api-client.md).
+- **Versions are pinned once, in the pnpm catalog.** The exact stack and versions are in
+  `ARCHITECTURE.md`; the evidence, including why TypeScript is held at 6.0.3, is in
+  [`docs/research/frontend-stack-versions.md`](../research/frontend-stack-versions.md). The test
+  runner and quality contour are in
+  [`docs/research/frontend-quality-contour.md`](../research/frontend-quality-contour.md).

@@ -1,0 +1,301 @@
+{
+  "profile": {
+    "translations": {
+      "ru": {
+        "headline": "Заглушка: .NET-разработчик, восемь лет в промышленной разработке",
+        "about": "Заглушка: здесь будет текст «обо мне» из тикета 07 — словами владельца, а не машинным переводом. Пока в базе лежит временный текст: страница не должна быть пустой, а фронтенд должен строиться против живых данных."
+      },
+      "en": {
+        "headline": "Placeholder: .NET developer with eight years of production experience",
+        "about": "Placeholder: the \"about me\" text from ticket 07 will live here, in the owner's own words rather than machine translated. This is temporary content so the page is not empty and the frontend can be built against live data."
+      }
+    }
+  },
+  "projects": [
+    {
+      "link": "https://example.com/e2e/project-01",
+      "year": 2024,
+      "sortOrder": 1,
+      "isPublished": true,
+      "stack": [
+        "E2E"
+      ],
+      "translations": {
+        "ru": {
+          "title": "E2E: проект 01",
+          "summary": "E2E: описание 01"
+        }
+      }
+    },
+    {
+      "link": "https://example.com/e2e/project-02",
+      "year": 2024,
+      "sortOrder": 2,
+      "isPublished": true,
+      "stack": [
+        "E2E"
+      ],
+      "translations": {
+        "ru": {
+          "title": "E2E: проект 02",
+          "summary": "E2E: описание 02"
+        }
+      }
+    },
+    {
+      "link": "https://example.com/e2e/project-03",
+      "year": 2024,
+      "sortOrder": 3,
+      "isPublished": true,
+      "stack": [
+        "E2E"
+      ],
+      "translations": {
+        "ru": {
+          "title": "E2E: проект 03",
+          "summary": "E2E: описание 03"
+        }
+      }
+    },
+    {
+      "link": "https://example.com/e2e/project-04",
+      "year": 2024,
+      "sortOrder": 4,
+      "isPublished": true,
+      "stack": [
+        "E2E"
+      ],
+      "translations": {
+        "ru": {
+          "title": "E2E: проект 04",
+          "summary": "E2E: описание 04"
+        }
+      }
+    },
+    {
+      "link": "https://example.com/e2e/project-05",
+      "year": 2024,
+      "sortOrder": 5,
+      "isPublished": true,
+      "stack": [
+        "E2E"
+      ],
+      "translations": {
+        "ru": {
+          "title": "E2E: проект 05",
+          "summary": "E2E: описание 05"
+        }
+      }
+    },
+    {
+      "link": "https://example.com/e2e/project-06",
+      "year": 2024,
+      "sortOrder": 6,
+      "isPublished": true,
+      "stack": [
+        "E2E"
+      ],
+      "translations": {
+        "ru": {
+          "title": "E2E: проект 06",
+          "summary": "E2E: описание 06"
+        }
+      }
+    },
+    {
+      "link": "https://example.com/e2e/project-07",
+      "year": 2024,
+      "sortOrder": 7,
+      "isPublished": true,
+      "stack": [
+        "E2E"
+      ],
+      "translations": {
+        "ru": {
+          "title": "E2E: проект 07",
+          "summary": "E2E: описание 07"
+        }
+      }
+    },
+    {
+      "link": "https://example.com/e2e/project-08",
+      "year": 2024,
+      "sortOrder": 8,
+      "isPublished": true,
+      "stack": [
+        "E2E"
+      ],
+      "translations": {
+        "ru": {
+          "title": "E2E: проект 08",
+          "summary": "E2E: описание 08"
+        }
+      }
+    },
+    {
+      "link": "https://example.com/e2e/project-09",
+      "year": 2024,
+      "sortOrder": 9,
+      "isPublished": true,
+      "stack": [
+        "E2E"
+      ],
+      "translations": {
+        "ru": {
+          "title": "E2E: проект 09",
+          "summary": "E2E: описание 09"
+        }
+      }
+    },
+    {
+      "link": "https://example.com/e2e/project-10",
+      "year": 2024,
+      "sortOrder": 10,
+      "isPublished": true,
+      "stack": [
+        "E2E"
+      ],
+      "translations": {
+        "ru": {
+          "title": "E2E: проект 10",
+          "summary": "E2E: описание 10"
+        }
+      }
+    },
+    {
+      "link": "https://example.com/e2e/project-11",
+      "year": 2024,
+      "sortOrder": 11,
+      "isPublished": true,
+      "stack": [
+        "E2E"
+      ],
+      "translations": {
+        "ru": {
+          "title": "E2E: проект 11",
+          "summary": "E2E: описание 11"
+        }
+      }
+    },
+    {
+      "link": "https://example.com/e2e/project-12",
+      "year": 2024,
+      "sortOrder": 12,
+      "isPublished": true,
+      "stack": [
+        "E2E"
+      ],
+      "translations": {
+        "ru": {
+          "title": "E2E: проект 12",
+          "summary": "E2E: описание 12"
+        }
+      }
+    },
+    {
+      "link": "https://example.com/e2e/project-13",
+      "year": 2024,
+      "sortOrder": 13,
+      "isPublished": true,
+      "stack": [
+        "E2E"
+      ],
+      "translations": {
+        "ru": {
+          "title": "E2E: проект 13",
+          "summary": "E2E: описание 13"
+        }
+      }
+    },
+    {
+      "link": "https://example.com/e2e/project-14",
+      "year": 2024,
+      "sortOrder": 14,
+      "isPublished": true,
+      "stack": [
+        "E2E"
+      ],
+      "translations": {
+        "ru": {
+          "title": "E2E: проект 14",
+          "summary": "E2E: описание 14"
+        }
+      }
+    },
+    {
+      "link": "https://example.com/e2e/project-15",
+      "year": 2024,
+      "sortOrder": 15,
+      "isPublished": true,
+      "stack": [
+        "E2E"
+      ],
+      "translations": {
+        "ru": {
+          "title": "E2E: проект 15",
+          "summary": "E2E: описание 15"
+        }
+      }
+    },
+    {
+      "link": "https://example.com/e2e/project-16",
+      "year": 2024,
+      "sortOrder": 16,
+      "isPublished": true,
+      "stack": [
+        "E2E"
+      ],
+      "translations": {
+        "ru": {
+          "title": "E2E: проект 16",
+          "summary": "E2E: описание 16"
+        }
+      }
+    },
+    {
+      "link": "https://example.com/e2e/project-17",
+      "year": 2024,
+      "sortOrder": 17,
+      "isPublished": true,
+      "stack": [
+        "E2E"
+      ],
+      "translations": {
+        "ru": {
+          "title": "E2E: проект 17",
+          "summary": "E2E: описание 17"
+        }
+      }
+    },
+    {
+      "link": "https://example.com/e2e/project-18",
+      "year": 2024,
+      "sortOrder": 18,
+      "isPublished": true,
+      "stack": [
+        "E2E"
+      ],
+      "translations": {
+        "ru": {
+          "title": "E2E: проект 18",
+          "summary": "E2E: описание 18"
+        }
+      }
+    },
+    {
+      "link": "https://example.com/e2e/project-19",
+      "year": 2024,
+      "sortOrder": 19,
+      "isPublished": true,
+      "stack": [
+        "E2E"
+      ],
+      "translations": {
+        "ru": {
+          "title": "E2E: проект 19",
+          "summary": "E2E: описание 19"
+        }
+      }
+    }
+  ]
+}

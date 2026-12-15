@@ -1,8 +1,8 @@
 # Identity stack removed from the codebase
 
 The identity code (`JwtProvider`, `PasswordHasher`, `UsersService`, `UserController`, all
-identity request/response DTOs, the `User` entity, and the `UserRight` enum) was deleted in
-ticket 01. The migration was regenerated without the `users` table; `appsettings.json` now holds
+identity request/response DTOs, the `User` entity, and the `UserRight` enum) was deleted. The
+migration was regenerated without the `users` table; `appsettings.json` now holds
 an empty placeholder for `ConnectionStrings:DefaultConnection` with a startup check that stops the
 application if the string is not provided.
 
