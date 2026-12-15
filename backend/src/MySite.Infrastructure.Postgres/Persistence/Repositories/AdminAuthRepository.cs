@@ -68,7 +68,7 @@ internal sealed class AdminAuthRepository : IAdminAuthStore
         string tokenHash, CancellationToken cancellationToken) =>
         await _context.AdminSessions
             .AsNoTracking()
-            .FirstOrDefaultAsync(session => session.TokenHash == tokenHash, cancellationToken);
+            .SingleOrDefaultAsync(session => session.TokenHash == tokenHash, cancellationToken);
 
     public async Task RevokeSessionAsync(Guid sessionId, CancellationToken cancellationToken) =>
         await _context.AdminSessions

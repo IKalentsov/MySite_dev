@@ -75,7 +75,7 @@ public sealed class AdminAuthIntegrationTests : IAsyncLifetime
             var session = await context.AdminSessions.AsNoTracking().SingleAsync(ct);
             Assert.False(string.Equals(firstToken, session.TokenHash, StringComparison.Ordinal));
             Assert.Equal(64, session.TokenHash.Length);
-            Assert.Equal(session.CreatedAtUtc.AddHours(12), session.ExpiresAtUtc);
+            Assert.Equal(session.CreatedAtUtc.AddHours(3), session.ExpiresAtUtc);
             Assert.Equal(session.CreatedAtUtc, session.UpdatedAtUtc);
         }
 

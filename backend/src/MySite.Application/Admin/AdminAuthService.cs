@@ -9,7 +9,7 @@ namespace MySite.Application.Admin;
 /// </summary>
 public sealed class AdminAuthService : IAdminAuthService
 {
-    private static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(12);
+    private static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(3);
 
     private readonly IAdminAuthStore _store;
     private readonly TimeProvider _timeProvider;
@@ -26,7 +26,7 @@ public sealed class AdminAuthService : IAdminAuthService
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<AdminLoginResult> LoginAsync(string? password, CancellationToken cancellationToken)
+    public async Task<AdminLoginResult> LoginAsync(string password, CancellationToken cancellationToken)
     {
         // The account lock and the session insert share one transaction: a password change either
         // happened before this sign-in (so the old password no longer verifies) or after it (so
@@ -39,7 +39,7 @@ public sealed class AdminAuthService : IAdminAuthService
         if (account is null || string.IsNullOrEmpty(password))
         {
             await transaction.CommitAsync(cancellationToken);
-            PasswordHasher.VerifyDummy(password ?? string.Empty);
+            PasswordHasher.VerifyDummy(password);
             return AdminLoginResult.Invalid();
         }
 

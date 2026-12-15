@@ -7,7 +7,7 @@ namespace MySite.UnitTests.Admin;
 
 /// <summary>
 /// Owner sign-in and session rules with a substituted store: PBKDF2 credential round-trip, opaque
-/// token hashing, the absolute 12-hour expiry, revocation on sign-out and the unified failure.
+/// token hashing, the absolute 3-hour expiry, revocation on sign-out and the unified failure.
 /// </summary>
 public sealed class AdminAuthServiceTests
 {
@@ -49,8 +49,7 @@ public sealed class AdminAuthServiceTests
     [InlineData("short")]
     [InlineData("12345678901")]
     [InlineData("            ")]
-    [InlineData(null)]
-    public async Task PasswordShorterThanTwelveCharactersIsRejected(string? password)
+    public async Task PasswordShorterThanTwelveCharactersIsRejected(string password)
     {
         var account = new AdminAccountService(_store, _time, new TestUnitOfWork());
 
@@ -61,7 +60,7 @@ public sealed class AdminAuthServiceTests
     }
 
     [Fact]
-    public async Task SuccessfulLoginCreatesAHashedTwelveHourSession()
+    public async Task SuccessfulLoginCreatesAHashedThreeHourSession()
     {
         var credential = await CredentialForAsync(Password);
         _store.GetAccountAsync(Arg.Any<CancellationToken>())
@@ -80,12 +79,12 @@ public sealed class AdminAuthServiceTests
 
         Assert.True(result.Succeeded);
         Assert.NotNull(result.Token);
-        Assert.Equal(Start.UtcDateTime.AddHours(12), result.ExpiresAtUtc);
+        Assert.Equal(Start.UtcDateTime.AddHours(3), result.ExpiresAtUtc);
         Assert.NotNull(captured);
         Assert.False(string.Equals(result.Token, captured.TokenHash, StringComparison.Ordinal));
         Assert.Equal(64, captured.TokenHash.Length);
         Assert.Equal(Start.UtcDateTime, captured.CreatedAtUtc);
-        Assert.Equal(Start.UtcDateTime.AddHours(12), captured.ExpiresAtUtc);
+        Assert.Equal(Start.UtcDateTime.AddHours(3), captured.ExpiresAtUtc);
     }
 
     [Fact]
@@ -120,7 +119,7 @@ public sealed class AdminAuthServiceTests
     public async Task SessionIsValidUntilItsAbsoluteExpiryAndNeverExtended()
     {
         var session = AdminSession.Create(
-            Guid.NewGuid(), new string('A', 64), Start.UtcDateTime, Start.UtcDateTime.AddHours(12));
+            Guid.NewGuid(), new string('A', 64), Start.UtcDateTime, Start.UtcDateTime.AddHours(3));
         _store.FindSessionAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<AdminSession?>(session));
 
@@ -128,10 +127,10 @@ public sealed class AdminAuthServiceTests
 
         Assert.Equal(session.ExpiresAtUtc, await service.ValidateSessionAsync("token", TestContext.Current.CancellationToken));
 
-        _time.Now = Start.AddHours(11);
+        _time.Now = Start.AddHours(2);
         Assert.Equal(session.ExpiresAtUtc, await service.ValidateSessionAsync("token", TestContext.Current.CancellationToken));
 
-        _time.Now = Start.AddHours(12);
+        _time.Now = Start.AddHours(3);
         Assert.Null(await service.ValidateSessionAsync("token", TestContext.Current.CancellationToken));
         await _store.DidNotReceiveWithAnyArgs().CreateSessionAsync(default!, TestContext.Current.CancellationToken);
     }
@@ -154,7 +153,7 @@ public sealed class AdminAuthServiceTests
     {
         var token = "opaque-session-token";
         var session = AdminSession.Create(
-            Guid.NewGuid(), TokenHash(token), Start.UtcDateTime, Start.UtcDateTime.AddHours(12));
+            Guid.NewGuid(), TokenHash(token), Start.UtcDateTime, Start.UtcDateTime.AddHours(3));
         _store.FindSessionAsync(TokenHash(token), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<AdminSession?>(session));
 

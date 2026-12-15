@@ -129,7 +129,7 @@ public sealed class AdminHttpTests : IAsyncLifetime
         Assert.True(token.Length >= 40);
         var expiresAtUtc = loginJson.RootElement.GetProperty("expiresAtUtc").GetDateTime();
         var now = DateTime.UtcNow;
-        Assert.InRange(expiresAtUtc, now.AddHours(11), now.AddHours(13));
+        Assert.InRange(expiresAtUtc, now.AddHours(2), now.AddHours(4));
         Assert.DoesNotContain(Password, loginText, StringComparison.Ordinal);
         Assert.DoesNotContain("hash", loginText, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("salt", loginText, StringComparison.OrdinalIgnoreCase);
@@ -155,6 +155,24 @@ public sealed class AdminHttpTests : IAsyncLifetime
         var account = await context.OwnerAccounts.AsNoTracking().SingleAsync(ct);
         Assert.False(string.Equals(Password, account.PasswordHash, StringComparison.Ordinal));
         Assert.False(string.Equals(Password, account.PasswordSalt, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task MissingPasswordIsRejectedWithoutCreatingASession()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await SetPasswordAsync(Password);
+
+        foreach (var body in new object[] { new { password = (string?)null }, new { } })
+        {
+            var response = await _client!.PostAsJsonAsync("/api/v1/admin/session", body, ct);
+
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+            await AssertProblemAsync(response, 401, ct);
+        }
+
+        await using var context = _fixture.CreateContext();
+        Assert.Equal(0, await context.Set<AdminSession>().CountAsync(ct));
     }
 
     [Fact]

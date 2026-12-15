@@ -42,14 +42,14 @@ public sealed class PasswordCommandTests
         Assert.Equal(1, exitCode);
         Assert.Equal(0, readCalls);
         Assert.DoesNotContain(Secret, error, StringComparison.Ordinal);
-        await service.DidNotReceiveWithAnyArgs().SetPasswordAsync(default, Arg.Any<CancellationToken>());
+        await service.DidNotReceiveWithAnyArgs().SetPasswordAsync(default!, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task RejectedPasswordReturnsOneWithTheReasonAndNoSecret()
     {
         var service = Substitute.For<IAdminAccountService>();
-        service.SetPasswordAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        service.SetPasswordAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(PasswordSetResult.Failure("The password must be at least 12 characters long."));
         var (exitCode, output, error, _) = await RunAsync(service, [PasswordCommand.Verb], Secret);
 
@@ -67,14 +67,14 @@ public sealed class PasswordCommandTests
 
         Assert.Equal(1, exitCode);
         Assert.Contains("No password", error, StringComparison.Ordinal);
-        await service.DidNotReceiveWithAnyArgs().SetPasswordAsync(default, Arg.Any<CancellationToken>());
+        await service.DidNotReceiveWithAnyArgs().SetPasswordAsync(default!, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task DatabaseFailureReturnsTwo()
     {
         var service = Substitute.For<IAdminAccountService>();
-        service.SetPasswordAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        service.SetPasswordAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new DbUpdateException("database is down"));
         var (exitCode, _, error, _) = await RunAsync(service, [PasswordCommand.Verb], Secret);
 

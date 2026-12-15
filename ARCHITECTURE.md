@@ -117,7 +117,7 @@ The first write surface is the owner-only admin panel ([ADR-0008](docs/adr/0008-
   password without echo or from redirected stdin, stores only a salted PBKDF2-HMAC-SHA256 result
   (random salt, parameters recorded in `owner_accounts`) and revokes every session. Sign-in hashes
   the password, creates an opaque 32-byte random token, stores only its SHA-256 hash in
-  `admin_sessions` with a 12-hour absolute expiry, and returns the token and expiry once. An
+  `admin_sessions` with a 3-hour absolute expiry, and returns the token and expiry once. An
   account-scoped transaction lock serialises sign-in and password change: a sign-in that started
   before a password change either wrote its session before it (and the change revokes it) or reads
   the new hash and fails. The login endpoint is rate limited per client address (fixed window,

@@ -37,7 +37,7 @@ public sealed class AdminAuthController : ControllerBase
     public async Task<ActionResult<AdminLoginResponse>> Login(
         [FromBody] AdminLoginRequest? request, CancellationToken cancellationToken)
     {
-        var result = await _auth.LoginAsync(request?.Password, cancellationToken);
+        var result = await _auth.LoginAsync(request?.Password ?? string.Empty, cancellationToken);
 
         if (!result.Succeeded || result.Token is null || result.ExpiresAtUtc is null)
         {

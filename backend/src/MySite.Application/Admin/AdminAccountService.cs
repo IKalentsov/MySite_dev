@@ -21,7 +21,7 @@ public sealed class AdminAccountService : IAdminAccountService
     }
 
     public async Task<PasswordSetResult> SetPasswordAsync(
-        string? password, CancellationToken cancellationToken)
+        string password, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(password) || password.Length < MinPasswordLength)
         {

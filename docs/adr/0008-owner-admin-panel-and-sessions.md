@@ -22,7 +22,7 @@ was written with.
   stored in `owner_accounts`; neither the password nor its hash appears in API responses or logs.
 - **Sessions are server-side and opaque.** A successful sign-in creates a 32-byte random token
   returned once to the caller. PostgreSQL stores only the SHA-256 hash of the token in
-  `admin_sessions`, together with its owner and an absolute expiry 12 hours after issue. The expiry
+  `admin_sessions`, together with its owner and an absolute expiry 3 hours after issue. The expiry
   is never extended. Sign-out deletes the row immediately. An expired, revoked, forged or malformed
   token gets the same RFC 7807 401; the client cannot tell them apart.
 - **The backend accepts the token only as `Authorization: Bearer <token>`.** One middleware

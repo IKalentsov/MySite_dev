@@ -30,13 +30,12 @@ internal sealed class AdminContentRepository : IAdminContentStore
     {
         var row = await _context.OwnerProfiles
             .AsNoTracking()
-            .OrderBy(profile => profile.CreatedAtUtc)
             .Select(profile => new ProfileReadRow(
                 profile.Translations
                     .Select(translation => new ProfileTranslationReadRow(
                         translation.Locale, translation.Headline, translation.About))
                     .ToList()))
-            .FirstOrDefaultAsync(cancellationToken);
+            .SingleOrDefaultAsync(cancellationToken);
 
         if (row is null)
         {
@@ -64,8 +63,7 @@ internal sealed class AdminContentRepository : IAdminContentStore
 
         var profile = await _context.OwnerProfiles
             .Include(existing => existing.Translations)
-            .OrderBy(existing => existing.CreatedAtUtc)
-            .FirstOrDefaultAsync(cancellationToken);
+            .SingleOrDefaultAsync(cancellationToken);
 
         if (profile is null)
         {
