@@ -16,7 +16,7 @@ partial class MySiteDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215011108_AdminAccountsSessionsAndProjectLinkUniqueness";
+    public override string LastMigrationId => "20261215013228_AdminProjectListOrderIndex";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -125,6 +125,10 @@ partial class MySiteDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Link")
                     .IsUnique()
                     .HasDatabaseName("ix_projects_link");
+
+                b.HasIndex("Year", "SortOrder", "Id")
+                    .IsDescending(true, false, false)
+                    .HasDatabaseName("ix_projects_year_sort_order_id");
 
                 b.HasIndex("IsPublished", "Year", "SortOrder", "Id")
                     .IsDescending(false, true, false, false)

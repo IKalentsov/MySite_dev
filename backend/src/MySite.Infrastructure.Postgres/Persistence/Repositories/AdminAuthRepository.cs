@@ -25,6 +25,10 @@ internal sealed class AdminAuthRepository : IAdminAuthStore
     {
         await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
 
+        // Serialise concurrent password commands so the single-account invariant also holds on an
+        // empty database: the transaction-scoped advisory lock is released on commit or rollback.
+        await _context.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(742560913)", cancellationToken);
+
         var account = await _context.OwnerAccounts
             .OrderBy(existing => existing.CreatedAtUtc)
             .FirstOrDefaultAsync(cancellationToken);

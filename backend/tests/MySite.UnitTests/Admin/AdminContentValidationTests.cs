@@ -247,6 +247,26 @@ public sealed class AdminContentValidationTests
     }
 
     [Fact]
+    public async Task MissingStackIsRejectedInsteadOfClearingAnExistingStack()
+    {
+        var request = new CreateAdminProjectRequest(
+            "https://example.com/one",
+            2026,
+            1,
+            Stack: null,
+            new Dictionary<string, AdminProjectTranslation?>(StringComparer.Ordinal)
+            {
+                ["ru"] = new("Проект", "Описание")
+            });
+
+        var result = await _service.CreateProjectAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(AdminContentStatus.ValidationFailed, result.Status);
+        Assert.True(result.Errors.ContainsKey("stack"));
+        await _store.DidNotReceiveWithAnyArgs().CreateProjectAsync(default!, default, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task UnknownProjectIdIsNotFound()
     {
         _store.GetProjectAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())

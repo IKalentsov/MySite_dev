@@ -7,6 +7,10 @@ import type { AdminProfileResponse } from "@mysite/api-client";
 import type { ActionResult, AdminProfileValues } from "../model/types";
 import { ProfileEditor } from "./profile-editor";
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+
 const savedProfile: AdminProfileResponse = {
   translations: {
     ru: { headline: "Привет", about: "Текст обо мне" },

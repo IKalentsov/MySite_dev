@@ -21,18 +21,9 @@ function isLocalHost(host: string | null): boolean {
 }
 
 async function useSecureCookie(): Promise<boolean> {
-  const requestHeaders = await headers();
-  const forwardedProto = requestHeaders.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
-
-  if (forwardedProto === "https") {
-    return true;
-  }
-
-  if (forwardedProto === "http") {
-    return false;
-  }
-
-  const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
+  // The cookie is Secure in production except on local host names (local production build and
+  // e2e). The decision deliberately does not trust client-supplied forwarded proto/host values.
+  const host = (await headers()).get("host");
   return process.env.NODE_ENV === "production" && !isLocalHost(host);
 }
 

@@ -75,14 +75,17 @@ export async function loginAdmin(password: string): Promise<AdminLoginOutcome> {
   }
 }
 
-export async function logoutAdmin(token: string): Promise<void> {
+export async function logoutAdmin(token: string): Promise<boolean> {
   try {
-    await createApiClient().DELETE("/api/v1/admin/session", {
+    const { response } = await createApiClient().DELETE("/api/v1/admin/session", {
       headers: bearer(token),
       cache: "no-store",
     });
+
+    // 401 means the session is already not valid on the server, so signing out is complete.
+    return response.status === 204 || response.status === 401;
   } catch {
-    // The local cookie is cleared by the server action regardless; the next request checks the session.
+    return false;
   }
 }
 

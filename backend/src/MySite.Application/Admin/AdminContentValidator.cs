@@ -92,7 +92,11 @@ internal static class AdminContentValidator
             Add(errors, "link", ContentRules.HttpLinkMessage(link));
         }
 
-        if (stack is not null)
+        if (stack is null)
+        {
+            Add(errors, "stack", "The project stack is required. Send an empty list to clear it.");
+        }
+        else
         {
             for (var index = 0; index < stack.Count; index++)
             {

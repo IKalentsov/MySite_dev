@@ -301,7 +301,8 @@ The schema is created by generated migrations: the initial `ContentSchema`,
 one composite index — `is_published`, then `year DESC`, `sort_order ASC`, `id ASC` — that serves the
 public filter and the whole final ordering, and
 `AdminAccountsSessionsAndProjectLinkUniqueness`, which adds the two owner tables and the unique
-index `ix_projects_link`.
+index `ix_projects_link`, and `AdminProjectListOrderIndex` for the admin list order (year
+descending, sort order, identifier) without the publication filter.
 
 ## Testing
 

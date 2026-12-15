@@ -153,6 +153,7 @@ export function ProjectEditor({
 
         setValues(toProjectValues(result.value));
         setSaved(true);
+        router.refresh();
       } else {
         setErrors(result.fieldErrors);
         setFormError(

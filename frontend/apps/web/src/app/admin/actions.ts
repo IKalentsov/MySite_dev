@@ -47,8 +47,9 @@ export async function loginAction(values: { password: string; next: string }): P
 export async function logoutAction(): Promise<void> {
   const token = await readAdminSessionToken();
 
-  if (token) {
-    await logoutAdmin(token);
+  if (token && !(await logoutAdmin(token))) {
+    // Never report a successful sign-out while the server session is still valid.
+    redirect("/admin?logout=failed");
   }
 
   await clearAdminSessionCookie();

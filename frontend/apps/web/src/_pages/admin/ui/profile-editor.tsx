@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import type { AdminProfileResponse } from "@mysite/api-client";
@@ -42,6 +43,7 @@ export function ProfileEditor({
   isNew: boolean;
   saveAction: (values: AdminProfileValues) => Promise<ActionResult<AdminProfileResponse>>;
 }) {
+  const router = useRouter();
   const [values, setValues] = useState(initialProfile);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -101,6 +103,7 @@ export function ProfileEditor({
         setValues(toProfileValues(result.value));
         setErrors({});
         setSaved(true);
+        router.refresh();
       } else {
         setErrors(result.fieldErrors);
         setFormError(

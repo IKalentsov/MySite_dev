@@ -41,5 +41,11 @@ public class ProjectConfiguration : IEntityTypeConfiguration<Project>
         builder
             .HasIndex(project => new { project.IsPublished, project.Year, project.SortOrder, project.Id })
             .IsDescending(false, true, false, false);
+
+        // The admin list sorts the whole table by year descending, sort order ascending and id
+        // ascending without the publication filter, so this order needs its own index.
+        builder
+            .HasIndex(project => new { project.Year, project.SortOrder, project.Id })
+            .IsDescending(true, false, false);
     }
 }
