@@ -1,7 +1,7 @@
 # 01 — Обновить пакеты frontend и backend до актуальных версий
 
 Type: task
-Status: claimed
+Status: resolved
 
 ## Как работать с этой задачей
 
@@ -118,19 +118,205 @@ Status: claimed
 
 ## Answer
 
-Работа остановлена до первой правки пакетов: для обновления backend до самых новых стабильных версий требуется .NET 11, которого в среде нет. Установка и обновление внешних программ — Visual Studio, .NET SDK и других — остаётся владельцу.
+Ветка: `feature/package-updates`. PR: https://github.com/IKalentsov/MySite_dev/pull/31 (base `develop`, голова до закрывающего коммита — `6b49d06`).
 
-### Что установлено
+Коммиты реализации: `1f9e5f3` (backend и .NET 11), `c982bf4` (frontend и встроенные пути Vite), `06015c2` (живые документы), `6b49d06` (согласования и уточнения после ревью); коммит с этим Answer — закрывающий. Коммиты спецификации до реализации: `e622ebf`, `1ae6175`, `60c24e4`.
 
-- Установлены .NET SDK `10.0.203` и `10.0.401`; `dotnet --version` возвращает `10.0.401`. Поддерживаемые проектом целевые платформы — `net10.0`.
-- `dotnet list MySite.slnx package --outdated` показывает последними стабильными версиями `Microsoft.EntityFrameworkCore` и его пакеты `Design`/`Tools`/`Relational` — `11.0.1`, `Npgsql.EntityFrameworkCore.PostgreSQL` — `11.0.0`, `EFCore.NamingConventions` — `11.0.0`, `Microsoft.AspNetCore.OpenApi` — `11.0.1`.
-- По официальным метаданным NuGet `Microsoft.EntityFrameworkCore 11.0.1`, `Microsoft.AspNetCore.OpenApi 11.0.1`, `Npgsql.EntityFrameworkCore.PostgreSQL 11.0.0` и `EFCore.NamingConventions 11.0.0` содержат группу зависимостей только для `net11.0`. На `net10.0` их установить нельзя. Официальные метаданные выпуска .NET 11 указывают SDK `11.0.101` и среду выполнения `11.0.1`.
-- Во frontend из каталога проекта работает pnpm `12.9.1`, Node.js — `v24.18.0`. Требования к Node.js у последних стабильных версий ключевых обновляемых пакетов выполнены: например, `next 16.5.1` требует `>=20.9.0`, `vite 8.4.2` — `>=22.12.0`, `vitest 5.1.2` и `jsdom 31.3.0` допускают Node 24, `eslint 10.17.0` и `@testing-library/jest-dom 8.0.0` — Node 24. Обновлять Node.js для этой задачи не требуется.
+### Что сделано
 
-### Что нужно сделать владельцу
+- Backend переведён с `net10.0` на `net11.0` и собран на .NET SDK `11.0.101`; NuGet-пакеты обновлены до актуальных стабильных версий. `dotnet list MySite.slnx package --outdated` после обновления не находит обновлений.
+- Frontend-зависимости обновлены в едином каталоге pnpm, lockfile пересчитан штатным `pnpm install`; замороженная установка проходит. `pnpm peers check` — без замечаний.
+- Мажорные обновления: EF Core/Npgsql/NamingConventions/OpenAPI 11, Scalar 3.5, Next.js 16.5, Vitest 5.1, jsdom 31, jest-dom 8, Tailwind 4.3.5 и другие — см. таблицы ниже.
+- Для совместимости с .NET 11 убран ставший встроенным `PackageReference` для двух `Microsoft.Extensions.*`-пакетов (иначе `NU1510` — ошибка), а `SeedCommand` передаёт `CancellationToken` в новые перегрузки `WriteLineAsync`. Подавления и правила анализаторов не менялись.
+- В frontend устаревший `vite-tsconfig-paths` заменён встроенным `resolve.tsconfigPaths` Vite 8. Оба удаления зависимостей явно одобрены владельцем в задаче после код-ревью; новых библиотек, исключений возраста и peer-обходов нет.
+- В CI закреплены совместимые с `net11.0` .NET SDK `11.0.101` и `dotnet-ef` 11.0.1; версии Node, pnpm, PostgreSQL и actions не менялись.
+- OpenAPI перегенерирован штатно: изменилась только строка формата `3.1.1 → 3.2.0`; сгенерированные типы клиента после штатной генерации остались прежними. Модель EF не изменилась, новых миграций нет.
 
-Установить .NET SDK `11.0.101` (или обновить Visual Studio и добавить в неё компонент .NET 11 SDK) — самостоятельно, поскольку это внешняя программа. После этого нужно согласовать расширение области задачи: для установки EF Core 11 и остальных пакетов, требующих `net11.0`, backend придётся перевести с `net10.0` на `net11.0`; действующая спецификация смену целевой платформы исключает. Затем можно возобновить задачу.
+### Backend: прямые пакеты
 
-### Состояние работы
+| Пакет | Было | Стало | Статус |
+|---|---:|---:|---|
+| `AsyncFixer` | 2.1.0 | 2.1.0 | уже актуальная |
+| `AwesomeAssertions` | 9.6.0 | 9.6.0 | уже актуальная |
+| `EFCore.NamingConventions` | 10.0.1 | 11.0.0 | обновлён |
+| `Meziantou.Analyzer` | 3.0.294 | 3.0.357 | обновлён |
+| `Microsoft.AspNetCore.OpenApi` | 10.0.12 | 11.0.1 | обновлён |
+| `Microsoft.EntityFrameworkCore` | 10.0.12 | 11.0.1 | обновлён |
+| `Microsoft.EntityFrameworkCore.Design` | 10.0.12 | 11.0.1 | обновлён |
+| `Microsoft.EntityFrameworkCore.Relational` | 10.0.12 | 11.0.1 | обновлён |
+| `Microsoft.EntityFrameworkCore.Tools` | 10.0.12 | 11.0.1 | обновлён |
+| `Microsoft.Extensions.ApiDescription.Server` | 10.0.12 | 11.0.1 | обновлён |
+| `Microsoft.Extensions.Configuration.Abstractions` | 10.0.12 | — | удалён — поставляется платформой .NET 11 (одобрено владельцем) |
+| `Microsoft.Extensions.DependencyInjection.Abstractions` | 10.0.12 | — | удалён — поставляется платформой .NET 11 (одобрено владельцем) |
+| `NSubstitute` | 6.2.0 | 6.2.0 | уже актуальная |
+| `Npgsql.EntityFrameworkCore.PostgreSQL` | 10.0.3 | 11.0.0 | обновлён |
+| `Roslynator.Analyzers` | 5.0.1 | 5.1.0 | обновлён |
+| `Scalar.AspNetCore` | 2.17.14 | 3.5.0 | обновлён |
+| `SonarAnalyzer.CSharp` | 10.35.0.4138 | 10.38.0.16364 | обновлён |
+| `Testcontainers.PostgreSql` | 4.16.0 | 4.17.0 | обновлён |
+| `TngTech.ArchUnitNET` | 0.13.4 | 0.13.5 | обновлён |
+| `TngTech.ArchUnitNET.xUnitV3` | 0.13.4 | 0.13.5 | обновлён |
+| `xunit.v3` | 4.0.1 | 4.0.4 | обновлён |
 
-Пакеты, манифесты и lockfile не изменялись: остановка произошла до обновления. Гейты не запускались, поскольку проверять нечего. Ветка `feature/package-updates` содержит только спецификацию и эту запись о блокере; push и PR не выполнялись. Статус задачи — `open` до действия владельца.
+### Frontend: прямые пакеты
+
+| Пакет | Было | Стало | Статус |
+|---|---:|---:|---|
+| `@eslint/js` | 10.0.1 | 10.0.1 | уже актуальная |
+| `@playwright/test` | 1.63.0 | 1.66.0 | обновлён |
+| `@radix-ui/react-slot` | 1.5.0 | 1.5.3 | обновлён |
+| `@tailwindcss/postcss` | 4.3.3 | 4.3.5 | обновлён |
+| `@testing-library/dom` | 10.4.2 | 10.4.2 | уже актуальная |
+| `@testing-library/jest-dom` | 7.0.1 | 8.0.0 | обновлён |
+| `@testing-library/react` | 16.3.3 | 16.3.3 | уже актуальная |
+| `@testing-library/user-event` | 14.6.7 | 14.6.15 | обновлён |
+| `@types/node` | 24.19.2 | 24.19.5 | обновлён в пределах Node 24; исключение |
+| `@types/react` | 19.3.0 | 19.3.3 | обновлён до допустимого политикой; исключение |
+| `@types/react-dom` | 19.3.0 | 19.3.0 | уже актуальная |
+| `@vitejs/plugin-react` | 6.3.0 | 6.3.1 | обновлён |
+| `class-variance-authority` | 0.7.1 | 0.7.1 | уже актуальная |
+| `clsx` | 2.1.1 | 2.1.1 | уже актуальная |
+| `eslint` | 10.12.0 | 10.17.0 | обновлён |
+| `eslint-config-prettier` | 10.1.8 | 10.2.0 | обновлён |
+| `eslint-import-resolver-typescript` | 4.4.5 | 4.4.6 | обновлён |
+| `eslint-plugin-boundaries` | 7.4.4 | 7.4.5 | обновлён |
+| `eslint-plugin-import` | 2.32.0 | 2.32.0 | уже актуальная |
+| `globals` | 17.14.0 | 17.15.0 | обновлён |
+| `jsdom` | 30.1.2 | 31.3.0 | обновлён |
+| `lefthook` | 2.1.17 | 2.3.2 | обновлён до допустимого политикой; исключение |
+| `msw` | 3.0.2 | 3.0.10 | обновлён |
+| `next` | 16.4.0 | 16.5.1 | обновлён |
+| `next-themes` | 0.4.6 | 0.4.6 | уже актуальная |
+| `openapi-fetch` | 0.17.0 | 0.17.0 | уже актуальная |
+| `openapi-typescript` | 7.13.0 | 7.13.0 | уже актуальная |
+| `prettier` | 3.9.9 | 3.10.2 | обновлён до допустимого политикой; исключение |
+| `react` | 19.3.0 | 19.3.1 | обновлён |
+| `react-dom` | 19.3.0 | 19.3.1 | обновлён |
+| `shadcn` | 4.21.3 | 4.24.1 | обновлён |
+| `tailwind-merge` | 3.7.0 | 3.7.3 | обновлён |
+| `tailwindcss` | 4.3.3 | 4.3.5 | обновлён |
+| `typescript` | 6.0.3 | 6.0.3 | оставлен; исключение |
+| `typescript-eslint` | 8.71.1 | 8.75.0 | обновлён до допустимого политикой; исключение |
+| `vite` | 8.3.8 | 8.4.2 | обновлён до допустимого политикой; исключение |
+| `vite-tsconfig-paths` | 6.1.1 | — | удалён — встроено в Vite (одобрено владельцем) |
+| `vitest` | 5.0.3 | 5.1.2 | обновлён |
+
+### Исключения и ожидающие релизы
+
+Срез актуальности — 2026-12-15 около 03:00 Europe/Moscow (00:00 UTC). Кандидаты проверены по официальным реестрам; для npm также учтена штатная политика возраста pnpm.
+
+- `typescript 7.0.2` — самая новая стабильная, но последний `typescript-eslint 8.75.0` объявляет `peerDependencies.typescript: >=4.8.4 <6.1.0`. Оставлен `6.0.3` — последний стабильный релиз в допустимом диапазоне. Условие пересмотра: стабильный `typescript-eslint` с поддержкой TypeScript 7; тогда обновить согласованно и пересмотреть существующий peer-override для `openapi-typescript`.
+- `@types/node`: выбран `24.19.5` — последняя версия линии Node 24; проект работает на Node `24.18.0`, а `engines.node` задаёт линию 24. Самый новый `@types/node 26.6.12` описывает уже другую runtime-линию. Условие пересмотра: отдельное обновление Node до 26.
+- Внутри default release-age окна pnpm на момент среза оставались: `@types/react 19.3.4` (опубликован 2026-12-14 16:42 UTC; выбран `19.3.3`), `lefthook 2.3.3` (14.12 07:18 UTC; выбран `2.3.2`), `prettier 3.10.3` (14.12 03:00 UTC; выбран `3.10.2`), `typescript-eslint 8.76.0` (14.12 17:07 UTC; выбран `8.75.0`), `vite 8.4.3` (14.12 09:25 UTC; выбран `8.4.2`). Политика не обходилась: `minimumReleaseAgeExclude` для старых версий удалён, новых исключений нет. Условие пересмотра: после окна возраста — обычное последующее обновление.
+
+Остались только два узких peer-override: `eslint-plugin-import 2.32.0` (его диапазон заканчивается на ESLint 9, проект на ESLint 10) и `openapi-typescript 7.13.0` (объявляет TypeScript 5, проект на 6.0.3). Оба были раньше подтверждены гейтами; комментарии в каталоге сохранены. Проблемный транзитивный peer `tsconfck` ушёл вместе с плагином.
+
+### Проверка
+
+- `dotnet build MySite.slnx -m:1` → 0 предупреждений, 0 ошибок.
+- `dotnet test MySite.slnx` → 139 из 139: 107 unit + 16 architecture + 16 integration на настоящем PostgreSQL через Testcontainers.
+- `pnpm install --frozen-lockfile` → exit 0; `pnpm peers check` → замечаний нет.
+- `pnpm lint`, `pnpm typecheck`, `pnpm build` → exit 0 на Next.js 16.5.1.
+- `pnpm test`: Vitest — 6 файлов, 24 теста; Playwright — 10 из 10, включая data-path и адаптивность, на реальном Next.js → API → PostgreSQL.
+- `dotnet ef migrations has-pending-model-changes` → изменений модели с последней миграции нет; `dotnet ef database update` → база уже актуальна.
+
+### Документы и решения
+
+- Живые `ARCHITECTURE.md`, корневой `README.md`, `docs/run-locally.md` отражают .NET 11 и новые версии; исторические исследования и ADR не тронуты.
+- Владелец отдельно согласовал переход backend на `net11.0`, синхронные пины .NET SDK/`dotnet-ef` в CI и оба удаления ставших встроенными зависимостей. Локальный глобальный `dotnet-ef` остаётся 10.0.9: он работает с предупреждением, CI закреплён на 11.0.1; обновление локального инструмента — решение владельца.
+- `WORKFLOW.md`, `CODING_STANDARDS.md`, `docs/standards/facts.md` и `.dsh/AGENT-TASKS.md` принадлежат планеру; исполнитель их не менял. Список оставшихся там устаревших упоминаний .NET 10/SDK 10.0.401/путей `net10.0` передан в задаче для синхронизации.
+
+### Задача
+
+Спецификация и полный отчёт: `.scratch/package-updates/issues/01-package-updates.md`. Ветка: `feature/package-updates`.
+
+### Результаты CI в PR #31
+
+- `Backend / Build and test` — pass, 53s.
+- `Frontend / Lint, typecheck, build, E2E` — pass, 2m23s.
+- Оба workflow прошли на коммите `6b49d06`; финальный коммит меняет только отчёт и статус задачи.
+
+### Дословные результаты локальных гейтов
+
+```text
+dotnet build MySite.slnx -m:1
+Сборка успешно завершена.
+    Предупреждений: 0
+    Ошибок: 0
+BUILD_EXIT=0
+```
+
+```text
+dotnet test MySite.slnx
+Сводка тестового запуска: Пройден!
+  MySite.UnitTests.dll          пройдено [+107/x0/?0]
+  MySite.ArchitectureTests.dll  пройдено [+16/x0/?0]
+  MySite.IntegrationTests.dll   пройдено [+16/x0/?0] (Testcontainers, настоящий PostgreSQL)
+  итог: 139
+  сбой: 0
+  успешно: 139
+  пропущено: 0
+TEST_EXIT=0
+```
+
+```text
+pnpm install --frozen-lockfile
+Lockfile is up to date, resolution step is skipped
+Done in 58ms using pnpm v12.9.1
+FROZEN_INSTALL_EXIT=0
+
+pnpm peers check
+No peer dependency issues found
+PEERS_EXIT=0
+
+pnpm lint      → LINT_EXIT=0
+pnpm typecheck → TYPECHECK_EXIT=0
+pnpm build     → Next.js 16.5.1, BUILD_EXIT=0
+```
+
+```text
+pnpm test
+Test Files  6 passed (6)
+     Tests  24 passed (24)
+Running 10 tests using 6 workers
+10 passed (5.4s)
+PNPM_TEST_EXIT=0
+```
+
+```text
+dotnet ef migrations has-pending-model-changes -p src/MySite.Infrastructure.Postgres -s src/MySite.Web
+The Entity Framework tools version '10.0.9' is older than that of the runtime '11.0.1'. Update the tools for the latest features and bug fixes.
+No changes have been made to the model since the last migration.
+
+dotnet ef database update -p src/MySite.Infrastructure.Postgres -s src/MySite.Web
+No migrations were applied. The database is already up to date.
+Done.
+```
+
+```text
+dotnet list MySite.slnx package --outdated
+Во всех девяти проектах: количество обновлений для текущих источников отсутствует.
+```
+
+`docker compose ps`: `mysite_postgres`, `postgres:18.6-alpine`, статус `Up`; `pg_isready`: `accepting connections`.
+
+Штатная генерация OpenAPI изменила только `backend/docs/openapi.json`: `3.1.1 → 3.2.0` (1 insertion, 1 deletion). Штатная генерация типов прошла, содержимое типов не изменилось. Модель EF и миграции не менялись.
+
+### Ревью и неочевидные события
+
+- Независимые проверки Standards и Spec нашли три вопроса: удаление двух ставших встроенными backend-пакетов и устаревшего Vite-плагина требовало решения владельца, а описание локального `dotnet-ef` смешивало локальную и CI-версии. Владелец явно одобрил оба удаления; согласования внесены в спецификацию, локальная/CI-версия `dotnet-ef` разъяснена в `docs/run-locally.md`; оба ревьюера подтвердили снятие находок.
+- Первый запуск Playwright не стартовал: для нового `@playwright/test 1.66.0` отсутствовал Chromium v1259. Браузер установлен штатной командой Playwright, затем полный прогон прошёл. Это не ручное обновление внешней программы и не изменение проекта.
+- Промежуточная пересборка backend упёрлась в оставшийся процесс запущенного мной API, державший DLL. Процесс остановлен, затем `dotnet build` и `dotnet test` выполнены заново на чистом состоянии. В логе Playwright Node выводит служебные предупреждения `NO_COLOR`/`FORCE_COLOR`, унаследованные от окружения; проект их не задаёт.
+- Локальный глобальный `dotnet-ef` остаётся 10.0.9: он успешно работает с runtime 11.0.1 и предупреждает о разнице версий. Обновление локального глобального инструмента остаётся решением владельца; CI отдельно ставит `dotnet-ef` 11.0.1.
+
+### Файлы
+
+Созданы: `.scratch/package-updates/map.md`, `.scratch/package-updates/issues/01-package-updates.md`.
+
+Изменены: `.github/workflows/backend.yml`, `.github/workflows/frontend.yml`, `ARCHITECTURE.md`, `README.md`, `backend/Directory.Build.props`, `backend/Directory.Packages.props`, `backend/docs/openapi.json`, `backend/src/MySite.Application/MySite.Application.csproj`, `backend/src/MySite.Infrastructure.Postgres/MySite.Infrastructure.Postgres.csproj`, `backend/src/MySite.Web/Seeding/SeedCommand.cs`, `docs/run-locally.md`, `frontend/apps/web/package.json`, `frontend/apps/web/vitest.config.mts`, `frontend/pnpm-lock.yaml`, `frontend/pnpm-workspace.yaml`.
+
+Удалённых файлов нет. `frontend/packages/api-client/src/generated/openapi.d.ts` был перегенерирован командой, но его содержимое не изменилось и в дифф не входит.
+
+### Осталось планеру за рамками исполнителя
+
+Документы, которые запрещено править исполнителю, всё ещё называют прежнюю платформу/версии. Их нужно синхронизировать отдельно: `WORKFLOW.md` строки 19, 31, 40–42, 159, 186, 201 (`.NET 10`, пути `net10.0`, SDK `10.0.401`, Prettier `3.9.9`, Playwright `1.63.0`); `CODING_STANDARDS.md` строка 231 (SDK `10.0.401`); `docs/standards/facts.md` строки 23 и 30 (`.NET 10`/`net10.0` и SDK `10.0.401`); `.dsh/AGENT-TASKS.md` строки 88, 103, 142–143 (пути `net10.0` и пример предупреждения об инструменте). `ARCHITECTURE.md`, корневой `README.md`, `docs/run-locally.md` и комментарии каталога обновлены исполнителем.
