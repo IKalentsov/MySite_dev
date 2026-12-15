@@ -33,7 +33,7 @@ public static class SeedCommand
         if (filePath is null)
         {
             await Console.Error.WriteLineAsync(
-                "The 'seed' command needs a file: --file <path>.");
+                "The 'seed' command needs a file: --file <path>.", cancellationToken);
             return 1;
         }
 
@@ -46,13 +46,13 @@ public static class SeedCommand
         catch (IOException exception)
         {
             await Console.Error.WriteLineAsync(
-                $"Cannot read file '{filePath}': {exception.Message}.");
+                $"Cannot read file '{filePath}': {exception.Message}.", cancellationToken);
             return 1;
         }
         catch (UnauthorizedAccessException exception)
         {
             await Console.Error.WriteLineAsync(
-                $"Access denied to file '{filePath}': {exception.Message}.");
+                $"Access denied to file '{filePath}': {exception.Message}.", cancellationToken);
             return 1;
         }
 
@@ -67,7 +67,7 @@ public static class SeedCommand
             {
                 foreach (var error in result.Errors)
                 {
-                    await Console.Error.WriteLineAsync(error);
+                    await Console.Error.WriteLineAsync(error, cancellationToken);
                 }
 
                 return 1;
@@ -75,7 +75,7 @@ public static class SeedCommand
 
             var outcome = result.Outcome!;
 
-            await Console.Out.WriteLineAsync($"Seeding from '{fullFilePath}'.");
+            await Console.Out.WriteLineAsync($"Seeding from '{fullFilePath}'.", cancellationToken);
             string profileStatus;
 
             if (outcome.ProfileCreated)
@@ -91,49 +91,50 @@ public static class SeedCommand
                 profileStatus = "Profile: unchanged.";
             }
 
-            await Console.Out.WriteLineAsync(profileStatus);
+            await Console.Out.WriteLineAsync(profileStatus, cancellationToken);
 
             await Console.Out.WriteLineAsync(
-                $"Projects: created {Count(outcome.ProjectsCreated)}, updated {Count(outcome.ProjectsUpdated)}, unchanged {Count(outcome.ProjectsUnchanged)}.");
+                $"Projects: created {Count(outcome.ProjectsCreated)}, updated {Count(outcome.ProjectsUpdated)}, unchanged {Count(outcome.ProjectsUnchanged)}.", cancellationToken);
 
             var gaps = result.TranslationGaps;
             if (gaps.Count == 0)
             {
-                await Console.Out.WriteLineAsync("Translation gaps (deliberate): none");
+                await Console.Out.WriteLineAsync("Translation gaps (deliberate): none", cancellationToken);
             }
             else
             {
                 await Console.Out.WriteLineAsync(
-                    "Translation gaps (deliberate): " + string.Join("; ", gaps));
+                    "Translation gaps (deliberate): " + string.Join("; ", gaps), cancellationToken);
             }
 
             var absent = outcome.AbsentProjectLinks;
             if (absent.Count == 0)
             {
-                await Console.Out.WriteLineAsync("Projects in the database but not in the file: none");
+                await Console.Out.WriteLineAsync("Projects in the database but not in the file: none", cancellationToken);
             }
             else
             {
                 await Console.Out.WriteLineAsync(
-                    "Projects in the database but not in the file: " + string.Join("; ", absent));
+                    "Projects in the database but not in the file: " + string.Join("; ", absent), cancellationToken);
             }
 
             return 0;
         }
         catch (DbUpdateException exception)
         {
-            return await ReportDatabaseFailureAsync(exception);
+            return await ReportDatabaseFailureAsync(exception, cancellationToken);
         }
         catch (DbException exception)
         {
-            return await ReportDatabaseFailureAsync(exception);
+            return await ReportDatabaseFailureAsync(exception, cancellationToken);
         }
     }
 
-    private static async Task<int> ReportDatabaseFailureAsync(Exception exception)
+    private static async Task<int> ReportDatabaseFailureAsync(
+        Exception exception, CancellationToken cancellationToken)
     {
         await Console.Error.WriteLineAsync(
-            $"The seed failed while writing to the database: {exception.Message}.");
+            $"The seed failed while writing to the database: {exception.Message}.", cancellationToken);
         return 2;
     }
 

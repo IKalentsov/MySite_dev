@@ -10,7 +10,7 @@ more content can follow without being rebuilt from scratch.
 
 | Path | What |
 |---|---|
-| `backend/` | The .NET 10 API — `src/MySite.{Domain,Application,Contracts,Infrastructure.Postgres,Web}` plus `tests/` |
+| `backend/` | The .NET 11 API — `src/MySite.{Domain,Application,Contracts,Infrastructure.Postgres,Web}` plus `tests/` |
 | `frontend/` | The Next.js app — a pnpm monorepo: `apps/web` and `packages/{ui,api-client,shared,eslint-config,tsconfig}` |
 | `.dsh/` | The skills the project's agents use, and the standing contract for ticket executors (`AGENT-TASKS.md`) |
 | `AGENTS.md` | Agent instructions: the guidelines block, the pointers to the standards documents and the `## Agent skills` block |
