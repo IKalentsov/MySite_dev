@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MySite.Domain.Content;
+using MySite.Domain.Identity;
 
 namespace MySite.Infrastructure.Postgres.Persistence;
 
@@ -14,6 +15,10 @@ public class MySiteDbContext : DbContext
     public DbSet<OwnerProfile> OwnerProfiles { get; set; }
 
     public DbSet<Project> Projects { get; set; }
+
+    public DbSet<OwnerAccount> OwnerAccounts { get; set; }
+
+    public DbSet<AdminSession> AdminSessions { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

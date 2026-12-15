@@ -50,7 +50,7 @@ public sealed class PostgresContainerFixture : IAsyncLifetime
         await using var context = CreateContext();
 
         await context.Database.ExecuteSqlRawAsync(
-            "TRUNCATE TABLE project_stack_items, project_translations, projects, owner_profile_translations, owner_profiles RESTART IDENTITY CASCADE",
+            "TRUNCATE TABLE admin_sessions, owner_accounts, project_stack_items, project_translations, projects, owner_profile_translations, owner_profiles RESTART IDENTITY CASCADE",
             CancellationToken.None);
     }
 }

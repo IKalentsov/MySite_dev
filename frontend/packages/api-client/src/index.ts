@@ -28,3 +28,14 @@ export async function getHome(locale: string, options: GetHomeOptions = {}): Pro
 
   return data;
 }
+export type AdminLoginRequest = components["schemas"]["AdminLoginRequest"];
+export type AdminLoginResponse = components["schemas"]["AdminLoginResponse"];
+export type AdminSessionResponse = components["schemas"]["AdminSessionResponse"];
+export type AdminProfileTranslation = components["schemas"]["AdminProfileTranslation"];
+export type AdminProfileResponse = components["schemas"]["AdminProfileResponse"];
+export type AdminProjectTranslation = components["schemas"]["AdminProjectTranslation"];
+export type AdminProjectResponse = components["schemas"]["AdminProjectResponse"];
+export type AdminProjectListResponse = components["schemas"]["AdminProjectListResponse"];
+export type CreateAdminProjectRequest = components["schemas"]["CreateAdminProjectRequest"];
+export type SaveAdminProjectRequest = components["schemas"]["SaveAdminProjectRequest"];
+export type SaveAdminProfileRequest = components["schemas"]["SaveAdminProfileRequest"];

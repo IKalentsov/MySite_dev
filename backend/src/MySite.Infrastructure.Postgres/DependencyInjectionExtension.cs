@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using MySite.Application.Admin;
 using MySite.Application.Content;
 using MySite.Application.Content.Seeding;
 using MySite.Application.Health;
@@ -43,6 +44,9 @@ public static class DependencyInjectionExtension
             .UseSnakeCaseNamingConvention());
 
         services.AddScoped<IContentRepository, ContentRepository>();
+        services.AddScoped<IAdminUnitOfWork, AdminUnitOfWork>();
+        services.AddScoped<IAdminAuthStore, AdminAuthRepository>();
+        services.AddScoped<IAdminContentStore, AdminContentRepository>();
         services.AddScoped<IContentSeedWriter, ContentSeedWriter>();
         services.AddScoped<IDatabaseProbe, PostgresDatabaseProbe>();
 

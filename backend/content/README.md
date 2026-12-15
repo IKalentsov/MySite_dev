@@ -1,9 +1,15 @@
 # `backend/content/` — the site's texts
 
-`site-content.json` holds the site's content: the owner's profile and the projects shown on the
-page. It is versioned next to the code and written to the database by the seed command, so a text
-change is a reviewed file change rather than a migration or a one-off script
-([ADR-0007](../../docs/adr/0007-content-seeding-through-a-command.md)).
+`site-content.json` holds the starter content: the owner's profile and the projects shown on the
+page. It is versioned next to the code and written to the database by the seed command.
+
+**Since the admin panel exists, the admin panel at `/admin` is the routine editor of live content
+and writes PostgreSQL directly ([ADR-0008](../../docs/adr/0008-owner-admin-panel-and-sessions.md)).
+This file and the seed command remain for initial fill of an empty database, test fixtures and an
+explicit reset from the file. The seed command does not synchronize edits made in the admin panel
+back into this file, and rerunning it can overwrite the profile and projects with the same link
+that the owner changed in the panel (and restore translations removed there). The file is not a
+backup or a mirror of the database.**
 
 ## Writing the file into the database
 
@@ -82,8 +88,11 @@ a duplicated key is a parse error rather than a silent overwrite.
 
 The command is idempotent, inside one transaction:
 
-- the profile is created when the table is empty and updated in place on later runs;
-- a project is identified by its `link`: present in the database — updated, absent — inserted;
+- the profile is created when the table is empty and updated in place on later runs — including a
+  profile edited in the admin panel, which the file overwrites;
+- a project is identified by its `link`: present in the database — updated (even if edited in the
+  admin panel), absent — inserted; a project created or edited in the panel with a link that is not
+  in the file is only reported and is not touched;
 - a project's translation rows become exactly the locales present in the file, so removing `en`
   deletes the English row;
 - a project's stack becomes exactly the list in the file;

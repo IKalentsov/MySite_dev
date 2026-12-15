@@ -21,6 +21,9 @@ public class OwnerProfile
 
     public Guid Id { get; private set; }
 
+    /// <summary>The constant key of the single profile; the unique index on it forbids a second row.</summary>
+    public int SingletonKey { get; private set; } = 1;
+
     public DateTime CreatedAtUtc { get; private set; }
 
     public DateTime UpdatedAtUtc { get; private set; }
