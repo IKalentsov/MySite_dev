@@ -188,3 +188,11 @@ Status: resolved
 - **Разбиение запросов — отдельный замер.** Проекции в SQL уже есть; гипотеза о выигрыше от трёх запросов и сборки в памяти для `ListProjectsAsync`/`GetProjectAsync` требует реального SQL/плана/замера и остаётся за рамками этого изменения.
 
 Гейты после этих правок: `dotnet build MySite.slnx -m:1` — 0 предупреждений, 0 ошибок; `dotnet test MySite.slnx` — 210 успешно, 0 сбоев (unit 152, integration 42, architecture 16); новых миграций и изменений публичного OpenAPI нет. Изменения отправлены в `feature/admin-panel` и PR #37.
+
+### Исправление по ручному тестированию 2026-12-16: предупреждение React о `<script>` в теме
+
+- **Симптом.** В dev-режиме при клиентской навигации (воспроизведено на `/ru` → `/en`) в консоли появлялось «Encountered a script tag while rendering React component…»; стек указывал на `Providers` и `LocaleLayout`.
+- **Причина.** `next-themes@0.4.6` рендерит bootstrap-скрипт темы внутри клиентского `ThemeProvider`; при повторном рендере React 19.3 в dev предупреждает о `<script>` в клиентском компоненте (скрипт на клиенте всё равно не исполняется).
+- **Fix.** `Providers` передаёт в `next-themes` `scriptProps.type`: `text/javascript` при серверном рендере и `text/plain` на клиенте (приём из Next.js guide `preventing-flash-before-hydration`, раздел InlineScript). В SSR HTML скрипт по-прежнему исполняется до гидратации и выставляет тему; при клиентском рендере он не исполняемый, поэтому предупреждения нет. Проверено: при `colorScheme=dark` класс `dark` остаётся на `<html>` после `/ru` → `/en`, других console error нет.
+- **Регрессия.** Добавлен `frontend/apps/web/src/__tests__/providers.test.tsx`: перерисовывает `Providers` с новыми children и требует отсутствия console error про script tag. До правки тест падал, после — зелёный.
+- **Гейты.** `pnpm lint` — exit 0; `pnpm typecheck` — exit 0; `pnpm --filter @mysite/web test` — 48/48; `pnpm build` — exit 0; dev Playwright-проверка `/ru` → `/en` — 0 предупреждений. `pnpm --filter @mysite/web test:e2e` не дошёл до тестов: global setup падает на `dotnet ef database update`, потому что запущенный вручную API блокирует DLL (`MySite.Web (30216)`), — ошибка окружения, не кода.
