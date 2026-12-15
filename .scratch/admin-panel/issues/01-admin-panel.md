@@ -1,7 +1,7 @@
 # 01 — Админка: вход владельца и управление контентом
 
 Type: task
-Status: ready-for-agent
+Status: claimed
 
 ## Как работать с этой задачей
 

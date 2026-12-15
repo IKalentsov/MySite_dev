@@ -1,5 +1,9 @@
 # Content enters the database through an idempotent seed command
 
+> Partially superseded by [ADR-0008](0008-owner-admin-panel-and-sessions.md) (2026-12-15): the
+> owner-only admin panel is now the routine write path. The seed command remains for initial fill,
+> test fixtures and an explicit reset from the file; its mechanics are unchanged.
+
 The page reads a profile and a list of projects, and until the administration panel exists nothing
 writes them: the schema is there, the endpoints are there, the tables are empty. The content has to
 come from somewhere that is reviewable, repeatable and needs no write surface on the API.

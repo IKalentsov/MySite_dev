@@ -12,6 +12,11 @@ public class ProjectConfiguration : IEntityTypeConfiguration<Project>
         builder.HasKey(project => project.Id);
 
         builder.Property(project => project.Link).HasMaxLength(500).IsRequired();
+
+        // A link identifies a project to its visitors and is unique among stored projects. The
+        // administration panel edits by the stable id, so changing the link keeps the same project
+        // while a second project cannot take a link that is already stored.
+        builder.HasIndex(project => project.Link).IsUnique().HasDatabaseName("ix_projects_link");
         builder.Property(project => project.Year).IsRequired();
         builder.Property(project => project.SortOrder).IsRequired();
         builder.Property(project => project.IsPublished).IsRequired();

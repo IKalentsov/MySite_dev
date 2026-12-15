@@ -65,6 +65,13 @@ public class Project
         _translations.Find(translation => translation.Locale == locale)
         ?? _translations.Find(translation => translation.Locale == Locale.Default);
 
+    /// <summary>Changes the project's link; the project keeps its identifier and all other data.</summary>
+    /// <param name="link">A link to the repository or to a live demo.</param>
+    public void ChangeLink(string link)
+    {
+        Link = link;
+    }
+
     /// <summary>Replaces the language-independent fields.</summary>
     /// <param name="year">The year this project belongs to.</param>
     /// <param name="sortOrder">The order in which projects are displayed within a year.</param>

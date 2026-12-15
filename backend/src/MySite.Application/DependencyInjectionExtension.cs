@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using MySite.Application.Admin;
 using MySite.Application.Content;
 using MySite.Application.Content.Seeding;
 
@@ -16,6 +17,10 @@ public static class DependencyInjectionExtension
 
         services.AddScoped<IContentService, ContentService>();
         services.AddScoped<ISeedContentService, SeedContentService>();
+        services.AddScoped<IAdminAuthService, AdminAuthService>();
+        services.AddScoped<IAdminAccountService, AdminAccountService>();
+        services.AddScoped<IAdminContentService, AdminContentService>();
+        services.AddSingleton(TimeProvider.System);
 
         return services;
     }

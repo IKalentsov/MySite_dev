@@ -15,15 +15,17 @@ Today it runs locally only: a domain, hosting and deployment are not chosen.
 
 ## What the first version includes
 
-- A public site with no sign-in. Every public page is open; authentication will be written from
-  scratch when the administration panel needs its first write scenario (ADR-0006).
+- A public site with no sign-in. Every public page is open to visitors. The owner has a private
+  Russian-language admin panel at `/admin` with a password sign-in and server-side sessions
+  ([ADR-0008](adr/0008-owner-admin-panel-and-sessions.md)); only the owner signs in.
 - One page at `/[lang]` with a profile, published projects and contact links. `/` redirects to
   `/ru`. An unsupported locale is a 404; a missing translation falls back to Russian.
 - A project is a title, a short description, its technology stack, a link to its repository or
   demo, and a year. The owner decides which projects are shown.
-- Content lives in PostgreSQL and is served by the public API. Until the administration panel
-  exists it is edited in the versioned content file and written by the idempotent seed command
-  (ADR-0007).
+- Content lives in PostgreSQL and is served by the public API. The owner edits the profile and
+  portfolio projects through the admin panel, including drafts, publication, the ordered stack and
+  deletion, in Russian and optionally in English. The versioned content file and the seed command
+  remain for initial fill, fixtures and an explicit reset (ADR-0007, ADR-0008).
 - The page implements the four mandatory states — loading, empty, error, success — and shows a
   partial result inline together with the missing part. It follows the design tokens, follows the
   system light/dark preference and reflows at 320 and 360 px; WCAG 2.2 AA is a requirement, not a
@@ -33,9 +35,17 @@ Today it runs locally only: a domain, hosting and deployment are not chosen.
 
 ## What works now
 
-- The backend serves the combined home response and the separate profile and projects endpoints,
-  with locale fallback and keyset pagination. The schema is created by generated migrations; content
-  is loaded by the seed command.
+- The backend serves the public content API with locale fallback and keyset pagination, and the
+  owner-only admin API under `/api/v1/admin`: sign-in, sign-out, session check, full profile
+  replacement and project create/read/replace/delete. Passwords are set by the `password` command
+  and stored only as a salted PBKDF2 hash; sessions are opaque, hashed in the database, last 12
+  hours absolutely and are revoked by sign-out or a password change. Admin writes are atomic and
+  validated with the same rules as seed.
+- The frontend has the admin area at `/admin` — sign-in, the project list with statuses, the
+  profile editor and the project editor — in Russian, with explicit missing-English state, stack
+  ordering, field errors, saving/saved/failed statuses, confirmation before deletion, and no-store
+  responses. The token lives in an HttpOnly SameSite=Lax cookie scoped to `/admin` and is never
+  available to page JavaScript; the browser reaches the API only through Next.js server actions.
 - The frontend renders the public page from the generated API client: header, «about me», project
   list, contacts, locale switch, loading skeleton and error boundary. Unit/component tests and
   Playwright cover the states and the data path, and CI runs the data path against PostgreSQL and
@@ -59,8 +69,9 @@ When this work is resumed, it needs:
 
 The owner gives the raw answers; the agent interviews, edits them into copy fit for the page and
 shows every change for approval. An untranslated English text is allowed to fall back to Russian.
-Approved texts go into `backend/content/site-content.json` and are written to the database by the
-seed command described in `WORKFLOW.md`.
+Approved texts go into the database through the admin panel at `/admin` (or into
+`backend/content/site-content.json` and the database by the seed command when an explicit reset is
+intended).
 
 When it resumes, the first pass is the profile only: `headline` and `about` in both locales,
 approved and seeded. The project list and the contact links are later passes of the same work.
@@ -74,8 +85,6 @@ decides to pick it up.
 
 - **Visual design.** The owner brings references later; until then the page keeps minimal typography
   and the existing tokens. The reference-driven visual language is a separate polish step.
-- **Administration panel.** Screens, the content model and what it may change are not designed yet.
-  Sign-in is written from scratch with its first write scenario; no identity code is kept dormant.
 - **Portal.** Articles, tutorials, best practices or games: what comes first, whether a shared
   material model with Markdown is needed, and whether materials have dates, tags and slugs.
 - **Contact form.** The current block is a pair of links. A form raises storage, anti-spam and
