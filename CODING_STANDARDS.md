@@ -228,7 +228,7 @@ The acceptance bar is the Definition of done in `WORKFLOW.md`; it is not restate
 | `Directory.Build.props` | TFM, `Nullable`, `ImplicitUsings`, analysers, `TreatWarningsAsErrors`, style rules at build time |
 | `Directory.Packages.props` | **Every** package version; `.csproj` files carry `<PackageReference>` without `Version` |
 | `.globalconfig` | Analyser rule severities (levels, not versions) |
-| `global.json` | The test runner mode. The SDK is not pinned here — `WORKFLOW.md` states the required SDK version (10.0.401) |
+| `global.json` | The test runner mode. The SDK is not pinned here — `WORKFLOW.md` states the required SDK version (11.0.101) |
 | `.gitignore` | Build output and files holding real secrets |
 
 - **A package version is stated in exactly one place** — `Directory.Packages.props`. Editing a

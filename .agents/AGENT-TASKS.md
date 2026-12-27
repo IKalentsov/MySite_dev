@@ -7,8 +7,7 @@
 **Пишет этот файл только планер.** Исполнитель его не редактирует, не «уточняет» и не дополняет —
 даже если по ходу работы нашёл в нём неточность. Нашёл — сообщи в отчёте.
 
-Файл переживает перевыкат харнесса: перевыкат заменяет скиллы и переписывает блоки правил в
-корневом `AGENTS.md`, а этот файл — собственность проекта и лежит рядом.
+Правила общие для DeepSeek Harness и Codex. Файл лежит в `.agents/` рядом с каталогом скиллов.
 
 ## 0. Как владелец выдаёт задачу
 
@@ -48,7 +47,7 @@
 Механика — раздел «Skills: which ones the agent reaches on its own» в `docs/standards/process.md`.
 
 - Есть инструмент загрузки скиллов (в DSH это `skill`) — загрузи те, что названы в файле задачи.
-- Инструмента нет — прочитай `.dsh/skills/<имя>/SKILL.md` напрямую. Рядом со скиллом бывают
+- Инструмента нет — прочитай `.agents/skills/<имя>/SKILL.md` напрямую. Рядом со скиллом бывают
   дополнительные файлы (`ADR-FORMAT.md`, `GLOSSARY-FORMAT.md`, `DEEPENING.md` и подобные) — они
   читаются по ссылкам внутри `SKILL.md`.
 
@@ -85,7 +84,7 @@
 | `dotnet build MySite.slnx -m:1 --no-restore` | быстрая сборка, когда пакеты уже восстановлены | то же |
 | `dotnet restore MySite.slnx -m:1` | восстановление пакетов, если в кэше их нет | код возврата 0 |
 | `dotnet test MySite.slnx` | штатный прогон тестов (владелец, CI) | зелёные тесты, код возврата 0 |
-| `dotnet tests\MySite.UnitTests\bin\Debug\net10.0\MySite.UnitTests.dll` | **быстрый путь для исполнителя:** прямой запуск собранной тестовой сборки; свои числа отдаёт каждая сборка отдельно | итоговая таблица `Total / Failed / Succeeded`, код возврата 0 |
+| `dotnet tests\MySite.UnitTests\bin\Debug\net11.0\MySite.UnitTests.dll` | **быстрый путь для исполнителя:** прямой запуск собранной тестовой сборки; свои числа отдаёт каждая сборка отдельно | итоговая таблица `Total / Failed / Succeeded`, код возврата 0 |
 | `docker compose up -d` | поднять PostgreSQL (порт 5433) | контейнер `mysite_postgres` в состоянии `Up` |
 | `docker compose ps` | проверить, что контейнеры подняты | строка со статусом `Up` |
 | `docker compose exec -T postgres pg_isready -U postgres -d MySite` | база принимает соединения | `accepting connections` |
@@ -139,8 +138,8 @@
   либо `dotnet test`:
 
 ```powershell
-dotnet tests\MySite.UnitTests\bin\Debug\net10.0\MySite.UnitTests.dll
-dotnet tests\MySite.ArchitectureTests\bin\Debug\net10.0\MySite.ArchitectureTests.dll
+dotnet tests\MySite.UnitTests\bin\Debug\net11.0\MySite.UnitTests.dll
+dotnet tests\MySite.ArchitectureTests\bin\Debug\net11.0\MySite.ArchitectureTests.dll
 dotnet test MySite.slnx
 ```
 
@@ -215,7 +214,7 @@ private static partial Regex SlugPattern();
 - `.scratch/<effort>/map.md` и чужие файлы задач.
 - `Directory.Build.props`, `Directory.Packages.props`, `.globalconfig`, `global.json`, `.gitignore` —
   конфигурация сборки, если задача не про них прямо.
-- `.dsh/skills/**`.
+- `.agents/skills/**`.
 
 ## 11. Журнал отклонений от общих правил
 
