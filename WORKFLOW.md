@@ -16,8 +16,8 @@ blocks. Without network access the NuGet audit turns into an error, so restore r
 (`-p:NuGetAudit=false`) or from the local cache; packages missing from the cache are restored by the
 user, and the agent then builds without restore.
 
-The solution file is `MySite.slnx` — the XML solution format, not `.sln`. It needs the .NET 10 SDK
-or Visual Studio 2022 17.13 and later; an older Visual Studio cannot open it.
+The solution file is `MySite.slnx` — the XML solution format, not `.sln`. Build the net11.0 projects
+with the .NET 11 SDK. Both workflows use 11.0.101.
 
 The build is clean by construction. `Directory.Build.props` sets `TreatWarningsAsErrors` with
 `AnalysisMode=All` and four analyser packs (Roslynator, Meziantou, AsyncFixer, SonarAnalyzer), so
@@ -37,9 +37,9 @@ dotnet test MySite.slnx
 There is a second, faster way to run the same tests: invoke the built test assembly directly.
 
 ```powershell
-dotnet tests\MySite.UnitTests\bin\Debug\net10.0\MySite.UnitTests.dll
-dotnet tests\MySite.ArchitectureTests\bin\Debug\net10.0\MySite.ArchitectureTests.dll
-dotnet tests\MySite.IntegrationTests\bin\Debug\net10.0\MySite.IntegrationTests.dll
+dotnet tests\MySite.UnitTests\bin\Debug\net11.0\MySite.UnitTests.dll
+dotnet tests\MySite.ArchitectureTests\bin\Debug\net11.0\MySite.ArchitectureTests.dll
+dotnet tests\MySite.IntegrationTests\bin\Debug\net11.0\MySite.IntegrationTests.dll
 ```
 
 | Way | Who uses it | What it prints |
@@ -113,6 +113,11 @@ invalid input (the messages go to stderr), `2` database failure. The file's shap
 documented in `backend/content/README.md`; the shipped texts are placeholders, and writing the
 owner's real texts is deliberately deferred ([`docs/product.md`](docs/product.md)).
 
+## Set or replace the owner password
+
+After migration, run `dotnet run --project src/MySite.Web -- password` from `backend/`.
+Enter the password at the prompt. Changing it revokes existing sessions. Open `/admin` on the site.
+
 ## Run the API
 
 ```powershell
@@ -153,8 +158,8 @@ repeats a range. Node 24 or newer and pnpm 12.9.1 are expected (`engines.node`,
 | `pnpm typecheck` | `next typegen` and `tsc --noEmit` in `apps/web`, plus `tsc --noEmit` in the typed workspace packages (root `pnpm --recursive --if-present run typecheck`) |
 | `pnpm build` | `next build` for `apps/web`; it also type-checks the routes and writes the production bundle |
 | `pnpm --filter @mysite/api-client generate` | regenerates the client types from `backend/docs/openapi.json`; see "Generated API client" below |
-| `pnpm test` | the frontend tests: Vitest through the `@mysite/web` filter, then Playwright against `next start` on port 3100. The data-path specs need the API on `:5054` and the seeded database; `E2E_SKIP_DATA_PATH=1` skips them and their fixture seed, leaving only the stack-free specs |
-| `pnpm --filter @mysite/web test:e2e` | Playwright only; the home page's data path needs the local stack. `E2E_SKIP_DATA_PATH=1` runs only the stack-free specs; see "End-to-end tests" below |
+| `pnpm test` | Vitest followed by Playwright. **Writes fixtures to the configured database.** Read [End-to-end tests](#end-to-end-tests) first. |
+| `pnpm --filter @mysite/web test:e2e` | Playwright only. See [database writes and opt-out limits](#end-to-end-tests) before running. |
 
 `pnpm format` rewrites files with Prettier 3.9.9 and `pnpm format:check` reports instead of writing.
 Formatting is not a gate of its own: ESLint only turns off the rules Prettier owns.
@@ -183,7 +188,7 @@ The generated schema `backend/docs/openapi.json` is the one deliberate overlap: 
 workflow checks that it matches the backend, and the frontend workflow checks that the committed
 client types were regenerated from it.
 
-In `.github/workflows/frontend.yml`, with pnpm 12.9.1, Node 24.18.0 and .NET SDK 10.0.401
+In `.github/workflows/frontend.yml`, with pnpm 12.9.1, Node 24.18.0 and .NET SDK 11.0.101
 pinned, the job runs
 `pnpm install --frozen-lockfile` → `pnpm --filter @mysite/api-client generate` → `git diff
 --exit-code -- frontend/packages/api-client` → `pnpm lint` → `pnpm typecheck` → `pnpm build` →
@@ -198,12 +203,19 @@ change run the generated-types diff instead of bypassing the frontend job.
 
 ## End-to-end tests
 
-The runner is Playwright 1.63.0, configured in `apps/web/playwright.config.ts`: one Chromium project,
-`testDir: "./e2e"`, and a `webServer` that starts the **built** application with `next start` on port
-3100 (not the dev server on 3000), reused locally and restarted in CI. The specs are:
+**Use disposable data for the full suite.** Public setup runs seed against the configured backend database.
+It can replace the profile and matching projects and adds 19 pagination fixtures. Changing only
+`API_BASE_URL` does not redirect seed. Local Playwright can reuse running servers. Run the full
+suite in CI or on a disposable development stack with no owner data or existing servers.
+
+`apps/web/playwright.config.ts` defines two Chromium projects. Public tests use Next on 3100
+and the external API on 5054. The admin project uses Next on 3101 and its own API on 5055.
+By default `e2e/admin-stack.ts` derives a database on the configured PostgreSQL server.
+Playwright evaluates that configuration even when the data tests are skipped.
 
 | Spec | What it checks | What it needs |
 |---|---|---|
+| `e2e/admin.spec.ts` | sign-in, project publication, profile edits and sign-out | built backend, EF tools and the separate admin database prepared by global setup |
 | `e2e/home.spec.ts` | the smoke path: `/` redirects to `/ru` and `<html lang="ru">` is set | a build, nothing else |
 | `e2e/page.spec.ts` | the page's real data path: the profile and three published seed projects, the unpublished project staying hidden, the Russian fallback on `/en` (ADR-0005), the locale switch, the projects past the first API page, no horizontal scroll at 320 px or 360 px, the theme following the system preference | a build, the API on `:5054` and the seeded database (the global setup adds the 19-project pagination fixture) |
 
@@ -212,10 +224,12 @@ covers empty, success and both partial results, `src/__tests__/loading.test.tsx`
 `src/__tests__/error-boundary.test.tsx` the error boundary with its retry. Playwright checks the data path
 those components receive from the real API.
 
-The data-path spec talks to the live API, so it needs the whole local stack:
+On a disposable stack with the [database](#database) configured and dependencies installed,
+build the backend first (admin startup uses `--no-build`). Run the frontend commands in a second terminal.
 
 ```powershell
 # from backend/
+dotnet build MySite.slnx -m:1
 docker compose up -d
 docker compose ps                                                              # mysite_postgres … Up
 dotnet ef database update -p src/MySite.Infrastructure.Postgres -s src/MySite.Web
@@ -230,12 +244,12 @@ pnpm --filter @mysite/web test:e2e
 The API base URL is `API_BASE_URL` and defaults to `http://localhost:5054`; point it somewhere else
 and the page renders its error state instead. Without the API the data-path spec fails.
 
-CI runs the data path, not just the stack-free specs: the frontend workflow supplies PostgreSQL,
+CI runs the full suite. The frontend workflow supplies PostgreSQL,
 the migrations, the main seed, the pagination fixture and the API as described above, and
 Playwright runs the data-path specs without a skip. The skip is only an explicit opt-out:
 `E2E_SKIP_DATA_PATH=1` makes `global-setup.ts` skip the fixture seed and makes the API-dependent
-tests in `e2e/page.spec.ts` skip, leaving only the stack-free specs. Without that variable they
-fail when the local API or database is missing.
+tests in `e2e/page.spec.ts` and `e2e/admin.spec.ts` skip. Playwright still configures and
+starts its web servers. Use `pnpm --filter @mysite/web test` for Vitest alone.
 
 Locally the fixture is not another manual prerequisite: `global-setup.ts` seeds
 `e2e/fixtures/many-projects.json` on every Playwright run unless the opt-out is set. The stack,
@@ -279,10 +293,10 @@ When the API contract moves, both artefacts are regenerated in the same change:
 2. take the new schema with the command above and commit `backend/docs/openapi.json`;
 3. regenerate the types and commit `frontend/packages/api-client/src/generated/openapi.d.ts`.
 
-The package's public API is `src/index.ts` only — `createApiClient`, `getHome`, `ApiError` and the
-response types. Deep imports fail both the `exports` map and `no-restricted-imports`. The client is
-called from one place in the app: `_pages/home/api/get-home-content.ts`; ESLint's boundary policy
-lets `pages` import `@mysite/api-client` and nothing else. The base URL comes from
+The package's public API is `src/index.ts` only — `createApiClient`, `getHome`, `ApiError` and
+public and admin contract types. The exports map and ESLint restrict deep imports.
+Only the pages layer imports the package. Public reads use `_pages/home/api/get-home-content.ts`
+and admin requests use `_pages/admin/api/admin-api.ts`. The base URL comes from
 `API_BASE_URL` and defaults to `http://localhost:5054`; requests go out with `cache: "no-store"`.
 
 `src/generated/openapi.d.ts` is not linted: the root flat config ignores it in `globalIgnores`,

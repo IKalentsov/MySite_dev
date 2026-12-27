@@ -191,8 +191,8 @@ apps/web/src/app → _pages → widgets → features → entities → shared
   `src/index.ts` exposes `createApiClient`, `getHome`, `ApiError` and the response types. Both
   generated artefacts — the schema and `src/generated/openapi.d.ts` — are committed and never edited
   by hand; CI regenerates each and fails on a non-empty `git diff`. Only the `pages` layer may
-  import the package: the slice's server-side data function is the single caller and the ESLint
-  boundary policy enforces it, so no component reaches the client directly. The base URL is
+  import the package. ESLint enforces this boundary. Server code in `_pages/home/api` and
+  `_pages/admin/api` calls the client. The base URL is
   `API_BASE_URL`, `http://localhost:5054` by default.
 - One screen, one data boundary: `_pages/home/api/get-home-content.ts` calls `getHome` from the
   client and returns `{ profile, projects }`. The API pages projects by cursor; the data function
@@ -303,8 +303,8 @@ out — and takes only the chosen translation and the stack ordered by position,
 not label a translation as missing.
 
 The content itself is seeded initially from `backend/content/site-content.json` through the seed
-command, never through a migration. After the admin panel exists the routine edit path is the
-panel writing PostgreSQL directly; the seed command is initial fill, fixtures and an explicit
+command, never through a migration. The owner edits content through the admin
+API from the panel; the seed command is initial fill, fixtures and an explicit
 reset, and a rerun can overwrite content edited in the panel (ADR-0008). A locale key the file
 omits is the deliberate "untranslated" state — no row is written, and `TranslationFor` answers
 with the default language's text. `backend/content/README.md` documents the file's shape.
@@ -358,12 +358,11 @@ server-side cursor walk (including 20 + 1 and 20 + 20 + 1 pages); and Playwright
 server-rendered page against the real API and database. The CI frontend job starts PostgreSQL, runs
 the migrations, seeds the shipped content plus the 19-project pagination fixture, starts the API
 and runs the data-path specs without a skip, so the project beyond the first page is checked
-through Next.js → API → PostgreSQL. The admin spec runs against its own isolated stack — a
-separate `mysite_e2e_admin` database, its own API on :5055 and its own Next server on :3101 — so
-its mutable content never races the public specs and the owner's local account is not touched. Each
-admin test signs in for its own session and cleans up the project it created in a finally block,
-so the suite runs fully parallel. `E2E_SKIP_DATA_PATH=1` is the explicit local opt-out for the
-stack-free specs. The asynchronous Server Component itself is tested by no runner, which is why its
+through Next.js → API → PostgreSQL. Local public setup also seeds the configured database and can
+overwrite edited content. The admin project uses Next on 3101, an API on 5055 and, by default,
+`mysite_e2e_admin` on the same PostgreSQL server. Concurrent runs share that name and a
+temporary credentials path. `E2E_SKIP_DATA_PATH=1` skips setup and data tests but still loads
+the server configuration. See [the E2E prerequisites](WORKFLOW.md#end-to-end-tests). The asynchronous Server Component itself is tested by no runner, which is why its
 data path is an end-to-end test. The frontend gates are the generated-client diff, lint, typecheck,
 build, `test` and `test:e2e`.
 
