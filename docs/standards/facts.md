@@ -12,7 +12,7 @@ survive.
 | Fact | Value |
 |---|---|
 | Standards | `CODING_STANDARDS.md` states how code is written; `docs/standards/process.md` states how work is done; this file holds lookup facts |
-| Skills installed | 48, flat in `.dsh/skills`. The four `sqlserver-*` skills were removed on the owner's decision — the database is PostgreSQL, not SQL Server — and `karpathy-guidelines` was dropped because its text is the guidelines block in `AGENTS.md` |
+| Skills installed | 48, flat in `.agents/skills`. The four `sqlserver-*` skills were removed on the owner's decision — the database is PostgreSQL, not SQL Server — and `karpathy-guidelines` was dropped because its text is the guidelines block in `AGENTS.md` |
 | The site | The personal site of Илья Каленцов — a .NET developer of more than eight years, with Angular on the frontend. This site is his first React project, built to learn the stack |
 | First screen | One page: an "about me" block, then a list of the owner's projects |
 | Content | Lives in PostgreSQL and is served to the site by the API. Until the administration panel exists it is edited in `backend/content/site-content.json` and written by the seed command (ADR-0007) |
@@ -29,7 +29,7 @@ survive.
 | State and direction | Local public page works end-to-end with placeholder content. Real owner texts are deliberately deferred (2026-12-15); scope, state and next directions are in [`docs/product.md`](../product.md) |
 | Environment | .NET SDK 10.0.401; Node 24.18.0; pnpm 12.9.1; Docker 29.7.2 with Compose v5.3.1 |
 | **SSH to GitHub** | **`~/.ssh/my_ssh` is the only current key for IKalentsov's GitHub account**; `id_ed25519` and `work_ssh` are not authorized there, do not try them. `~/.ssh/config` pins `github.com` to it and the remote stays SSH (`git@github.com:IKalentsov/MySite_dev.git`) — never switch it to HTTPS and never shop for other keys. Verify with `ssh -T git@github.com`, which answers `Hi IKalentsov!` |
-| Working on a ticket | The standing contract is `.dsh/AGENT-TASKS.md`: branch, environment, commands, the boundary of the executor's job and the definition of done. Active tickets, when an effort exists, live in `.scratch/<effort>/issues/`; there is no active effort now |
+| Working on a ticket | The standing contract is `.agents/AGENT-TASKS.md`: branch, environment, commands, the boundary of the executor's job and the definition of done. Active tickets, when an effort exists, live in `.scratch/<effort>/issues/`; there is no active effort now |
 
 ## Open questions
 
