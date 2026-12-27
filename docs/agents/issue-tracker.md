@@ -12,10 +12,10 @@ Issues and specs for this repo live as markdown files in `.scratch/`.
 
 ## This repo
 
-- There is no active effort. The completed `site-development` effort was absorbed into the durable
+- Check the issue headers in each effort for current work. The completed `site-development` effort was absorbed into the durable
   documentation (start at [`docs/README.md`](../README.md)) and removed from the working tree; git
   history keeps it.
-- A new effort gets its own `.scratch/<effort>/` with `map.md` and `issues/`. Do not put a new
+- A new effort gets its own `.scratch/<effort>/` with `issues/` and, when needed, `spec.md` or a wayfinder `map.md`. Do not put a new
   effort inside an old folder.
 - The standing contract for an executor — branch, environment, commands, definition of done — is `.agents/AGENT-TASKS.md`.
 - Who may write what inside `.scratch/` is set by `docs/standards/process.md`.

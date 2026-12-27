@@ -84,7 +84,7 @@
 | `dotnet build MySite.slnx -m:1 --no-restore` | быстрая сборка, когда пакеты уже восстановлены | то же |
 | `dotnet restore MySite.slnx -m:1` | восстановление пакетов, если в кэше их нет | код возврата 0 |
 | `dotnet test MySite.slnx` | штатный прогон тестов (владелец, CI) | зелёные тесты, код возврата 0 |
-| `dotnet tests\MySite.UnitTests\bin\Debug\net10.0\MySite.UnitTests.dll` | **быстрый путь для исполнителя:** прямой запуск собранной тестовой сборки; свои числа отдаёт каждая сборка отдельно | итоговая таблица `Total / Failed / Succeeded`, код возврата 0 |
+| `dotnet tests\MySite.UnitTests\bin\Debug\net11.0\MySite.UnitTests.dll` | **быстрый путь для исполнителя:** прямой запуск собранной тестовой сборки; свои числа отдаёт каждая сборка отдельно | итоговая таблица `Total / Failed / Succeeded`, код возврата 0 |
 | `docker compose up -d` | поднять PostgreSQL (порт 5433) | контейнер `mysite_postgres` в состоянии `Up` |
 | `docker compose ps` | проверить, что контейнеры подняты | строка со статусом `Up` |
 | `docker compose exec -T postgres pg_isready -U postgres -d MySite` | база принимает соединения | `accepting connections` |
@@ -138,8 +138,8 @@
   либо `dotnet test`:
 
 ```powershell
-dotnet tests\MySite.UnitTests\bin\Debug\net10.0\MySite.UnitTests.dll
-dotnet tests\MySite.ArchitectureTests\bin\Debug\net10.0\MySite.ArchitectureTests.dll
+dotnet tests\MySite.UnitTests\bin\Debug\net11.0\MySite.UnitTests.dll
+dotnet tests\MySite.ArchitectureTests\bin\Debug\net11.0\MySite.ArchitectureTests.dll
 dotnet test MySite.slnx
 ```
 

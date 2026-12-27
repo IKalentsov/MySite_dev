@@ -1,7 +1,5 @@
 # Product
 
-Last updated: 2026-12-15.
-
 ## What MySite is
 
 MySite is the personal site of Илья Каленцов, a .NET developer with more than eight years of
@@ -45,7 +43,7 @@ Today it runs locally only: a domain, hosting and deployment are not chosen.
   profile editor and the project editor — in Russian, with explicit missing-English state, stack
   ordering, field errors, saving/saved/failed statuses, confirmation before deletion, and no-store
   responses. The token lives in an HttpOnly SameSite=Lax cookie scoped to `/admin` and is never
-  available to page JavaScript; the browser reaches the API only through Next.js server actions.
+  available to page JavaScript; the browser reaches the API through Next.js Server Components and Server Actions.
 - The frontend renders the public page from the generated API client: header, «about me», project
   list, contacts, locale switch, loading skeleton and error boundary. Unit/component tests and
   Playwright cover the states and the data path, and CI runs the data path against PostgreSQL and
@@ -69,12 +67,10 @@ When this work is resumed, it needs:
 
 The owner gives the raw answers; the agent interviews, edits them into copy fit for the page and
 shows every change for approval. An untranslated English text is allowed to fall back to Russian.
-Approved texts go into the database through the admin panel at `/admin` (or into
-`backend/content/site-content.json` and the database by the seed command when an explicit reset is
-intended).
+The owner saves approved profile and project texts through `/admin`. Seed can overwrite these
+edits. Contact links still live in `frontend/apps/web/src/shared/config/contact-links.ts`.
 
-When it resumes, the first pass is the profile only: `headline` and `about` in both locales,
-approved and seeded. The project list and the contact links are later passes of the same work.
+The first pass covers only the profile (`headline` and `about` in both locales), approved and saved. The project list and the contact links are later passes of the same work.
 Tests that pin the current placeholder content — the seed fixture shape and the e2e copy — will
 need a deliberate update; a failure caused only by the new text is not a regression by itself.
 
