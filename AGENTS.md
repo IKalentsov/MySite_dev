@@ -109,6 +109,12 @@ question about this project.
 
 ## Agent skills
 
+Codex and DeepSeek Harness share `.agents/skills/`. If a skill is missing from the session
+catalog, consult `SKILLS.md` and read the matching `.agents/skills/<directory>/SKILL.md`.
+
+Before executing a ticket, read `.agents/AGENT-TASKS.md`. Older tickets refer to this file
+as `.dsh/AGENT-TASKS.md`.
+
 ### Issue tracker
 
 Issues are markdown files under `.scratch/<effort>/issues/` in this repo. See `docs/agents/issue-tracker.md`.

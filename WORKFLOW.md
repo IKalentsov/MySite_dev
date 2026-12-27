@@ -177,7 +177,7 @@ request or a push to `develop`:
 | `.github/workflows/frontend.yml` | `frontend/**` except Markdown, `backend/docs/openapi.json` or the workflow itself |
 
 Markdown files under `backend/` and `frontend/` are excluded from those path filters. A change
-limited to `docs/`, `.scratch/`, `.dsh/`, the root Markdown files or a README inside `backend/`
+limited to `docs/`, `.scratch/`, `.agents/`, the root Markdown files or a README inside `backend/`
 or `frontend/` triggers neither workflow.
 The generated schema `backend/docs/openapi.json` is the one deliberate overlap: the backend
 workflow checks that it matches the backend, and the frontend workflow checks that the committed
@@ -322,7 +322,7 @@ only needs a non-empty connection string.
    client types are regenerated, not edited by hand, and the two CI diff checks pass.
 
 The executor's side of this list — including the docker and migration commands and the exact
-report format — is `.dsh/AGENT-TASKS.md`.
+report format — is `.agents/AGENT-TASKS.md`.
 
 ## Disabled-rule registry
 
@@ -339,7 +339,7 @@ reason, date, who decided.
 A deliberate departure from a project rule is not kept quiet: it is written down here with a date,
 the requirement that does not apply, the reason, the scope and the **condition for coming back**.
 A departure without an entry here is not a decision. The executor's copy of this journal is in
-`.dsh/AGENT-TASKS.md`, § 11.
+`.agents/AGENT-TASKS.md`, § 11.
 
 | Date | Requirement that does not apply | Reason | Scope | Condition for coming back |
 |---|---|---|---|---|
