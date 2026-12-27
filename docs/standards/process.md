@@ -23,9 +23,9 @@ to a harness base this project no longer has, it is restated rather than quoted.
 
 - **On a task inside a skill's scope, the skill is loaded.** Read the catalog, take the one
   whose description matches the task, and follow it.
-- **A user-invoked skill is reached by pointer.** Skills carrying
+- **A user-invoked skill is reached by pointer.** In DSH, skills carrying
   `disable-model-invocation: true` never enter the catalog; the `skill` tool cannot reach them —
-  an instruction that names the skill's file by path (`.dsh/skills/<name>/SKILL.md`) can. An
+  an instruction that names the skill's file by path (`.agents/skills/<name>/SKILL.md`) can. An
   instruction that names a user-invoked skill by bare name alone does nothing.
 - **One skill per task.** A second skill is a separate task.
 - **A skill is reached by naming the tool, not by dropping a name.** `Call the Skill tool with
@@ -40,7 +40,7 @@ The per-repo configuration the setup skill wrote — where issues live, the tria
 where the domain docs are — lives in `docs/agents/`. Skills that need it read those files; the
 `## Agent skills` block in `AGENTS.md` is the pointer, not a copy.
 
-DSH reads exactly one level (`skills/<name>/SKILL.md`) and loads a skill in two steps: the
+DSH reads exactly one level (`.agents/skills/<name>/SKILL.md`) and loads a skill in two steps: the
 `description` (with `whenToUse` when the skill has one) enters the session catalog, and only the
 skill a task actually needs is read in full.
 
