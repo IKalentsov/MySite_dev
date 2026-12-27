@@ -173,8 +173,11 @@ absent so typed and boundary rules do not reuse stale results. Lefthook looks fo
 config at the Git root, which is the repository root, not `frontend/`; the committed hook therefore
 passes `LEFTHOOK_CONFIG` explicitly instead of relying on `lefthook install`.
 
-CI has two independent workflows, and each runs only when its own path filter matches a pull
-request or a push to `develop`:
+### GitHub Actions
+
+Both workflows check pushes to `develop` and `master`. Backend checks pull requests targeting
+either branch. Frontend checks pull requests targeting any branch. Each automatic run also
+requires a matching file change.
 
 | Workflow | Runs when the change touches |
 |---|---|
@@ -183,7 +186,14 @@ request or a push to `develop`:
 
 Markdown files under `backend/` and `frontend/` are excluded from those path filters. A change
 limited to `docs/`, `.scratch/`, `.agents/`, the root Markdown files or a README inside `backend/`
-or `frontend/` triggers neither workflow.
+or `frontend/` creates no run, even after a merge into `master`.
+
+Once `workflow_dispatch` is on the default branch (`master`), open **Actions**, select
+**Backend** or **Frontend**, choose **Run workflow** and select the branch to check.
+Manual runs bypass path filters. Start each workflow separately to run both.
+For the same workflow and branch, a new manual run cancels an earlier manual run
+and leaves automatic checks running.
+
 The generated schema `backend/docs/openapi.json` is the one deliberate overlap: the backend
 workflow checks that it matches the backend, and the frontend workflow checks that the committed
 client types were regenerated from it.

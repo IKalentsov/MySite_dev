@@ -11,6 +11,7 @@
 name: Backend
 
 on:
+  workflow_dispatch:
   push:
     branches: [develop, master]
     paths:
@@ -28,7 +29,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: backend-${{ github.workflow }}-${{ github.ref }}
+  group: backend-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
