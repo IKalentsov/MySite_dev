@@ -1,6 +1,7 @@
 name: Frontend
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - "frontend/**"
@@ -8,8 +9,7 @@ on:
       - "backend/docs/openapi.json"
       - ".github/workflows/frontend.yml"
   push:
-    branches:
-      - develop
+    branches: [develop, master]
     paths:
       - "frontend/**"
       - "!frontend/**/*.md"
@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: frontend-${{ github.workflow }}-${{ github.ref }}
+  group: frontend-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
