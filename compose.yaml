@@ -1,0 +1,75 @@
+# Preserve the original backend_postgres-data volume. Use -p for isolation.
+name: backend
+
+x-api: &api
+  image: ${COMPOSE_PROJECT_NAME}-api:local
+  environment:
+    ASPNETCORE_HTTP_PORTS: "5054"
+    ConnectionStrings__DefaultConnection: >-
+      Host=postgres;Port=5432;Database=${POSTGRES_DB:-MySite};Username=${POSTGRES_USER:-postgres};Password="${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+
+services:
+  postgres:
+    image: postgres:18.6-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-MySite}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/18/docker
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *api
+    pull_policy: never
+    command: migrate
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *api
+    build: ./backend
+    ports:
+      - "127.0.0.1:${API_PORT:-5054}:5054"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/5054
+          printf 'GET /health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3
+          read -r protocol status rest <&3
+          test "$$status" = 200
+      interval: 5s
+      timeout: 4s
+      retries: 15
+
+  web:
+    image: ${COMPOSE_PROJECT_NAME}-web:local
+    build: ./frontend
+    environment:
+      API_BASE_URL: http://api:5054
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/ru').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+
+volumes:
+  postgres-data:

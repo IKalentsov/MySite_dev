@@ -8,13 +8,61 @@
 Node 24.18.0, pnpm 12. Visual Studio 2022 17.13 и новее тоже открывают `MySite.slnx`, более старая
 версия — нет.
 
-Все команды ниже выполняются из `backend/`, если не сказано иное.
+## Весь стек в Docker
 
-## Коротко
+Из корня репозитория запустите Docker Desktop в режиме Linux. Для запуска достаточно Docker с Compose.
+В новом клоне скопируйте `.env.example` в `.env` и замените временный пароль длинной случайной
+строкой из букв и цифр. Значения из окружения терминала имеют приоритет. Не публикуйте `.env`
+или полный вывод `docker compose config`.
+
+**Если уже есть база**, сначала [сохраните и проверьте копию](#резервная-копия-postgresql).
+До переключения выполните `docker inspect mysite_postgres --format '{{json .Mounts}}'`.
+У точки `/var/lib/postgresql/18/docker` должно быть имя `backend_postgres-data`.
+При другом имени остановитесь и проверьте исходное имя проекта. Перенесите значения из
+`backend/.env` в корневой `.env`, сохранив имя базы, пользователя и пароль. Если раньше
+имя базы отсутствовало, укажите `POSTGRES_DB=postgres`. Не перезаписывайте имеющийся файл.
+В старом checkout остановите проект командой `docker compose down` из `backend/` без `-v`.
+Новый Compose сохраняет имя проекта `backend` и тот же путь данных. Не задавайте `-p` или
+`COMPOSE_PROJECT_NAME` при переходе. После запуска проверьте том и знакомые записи в админке.
 
 ```powershell
-# 1. Docker Desktop запущен, дальше — из backend/
-docker compose up -d
+docker compose config -q
+docker compose up --build -d
+docker compose ps -a
+docker compose logs --tail 50 postgres migrate api web
+docker volume inspect backend_postgres-data
+```
+
+Дождитесь `healthy` у postgres, api и web. Разовый migrate должен завершиться с кодом 0.
+При ошибке миграции проверьте журнал и реквизиты. Сайт открывается на http://localhost:3000,
+админка на /admin, проверки API на http://localhost:5054/health/live и /health/ready,
+база на localhost:5433. Для занятых портов задайте WEB_PORT, API_PORT, DB_PORT в `.env`.
+Внутри сети адреса остаются прежними. Hot reload отсутствует. После изменения кода повторите
+`docker compose up --build -d`.
+
+Пустая страница до импорта штатна. Для исходного содержимого сначала просмотрите план,
+затем добавьте записи и задайте пароль владельца через скрытый ввод.
+
+```powershell
+docker compose run --rm --no-deps api seed --file content/site-content.json --preview
+docker compose run --rm --no-deps api seed --file content/site-content.json
+docker compose run --rm --no-deps api password
+```
+
+Только для осознанной **перезаписи** после резервной копии добавьте `--confirm` к команде
+импорта без `--preview`. Смена пароля отзывает все сессии. Обычный запуск ничего не импортирует.
+`docker compose down` сохраняет данные. **`docker compose down -v` удаляет том вместе со всеми
+правками и доступом владельца.** Следующий запуск создаст пустую схему.
+
+## Нативный запуск
+
+Для быстрой разработки остановите полный стек через `docker compose down` из корня.
+Дальше команды из `backend/`, кроме явно указанных каталогов.
+
+```powershell
+# 1. Из корня
+docker compose up -d --wait postgres
+Set-Location backend
 
 # 2. схема — первый запуск или после новой миграции
 dotnet ef database update -p src/MySite.Infrastructure.Postgres -s src/MySite.Web
@@ -39,7 +87,7 @@ dotnet run --project src/MySite.Web -- password
 
 | Что | Чем запускается | Адрес |
 |---|---|---|
-| PostgreSQL 18.6 | `docker compose up -d`, контейнер `mysite_postgres` | `localhost:5433` |
+| PostgreSQL 18.6 | `docker compose up -d postgres` из корня, сервис `postgres` | `localhost:5433` |
 | API `MySite.Web` | F5 в Visual Studio или `dotnet run --project src/MySite.Web` | `http://localhost:5054`; Scalar на `/scalar/v1`, OpenAPI на `/openapi/v1.json` |
 | Страница (Next.js) | `pnpm dev` из `frontend/` | `http://localhost:3000` → `/ru`; админка — `/admin` |
 | Миграции и сид | разовые команды из `backend/` | — |
@@ -49,9 +97,9 @@ Visual Studio страницу не запускает: Next.js живёт на 
 
 ## Первый запуск на свежем клоне
 
-Два файла намеренно не лежат в git, и без них стек не поднимется:
+Для нативного запуска нужны два локальных файла:
 
-1. `backend/.env` — скопировать `backend/.env.example` и задать пароль. Compose читает его; без
+1. `.env` в корне — скопировать `.env.example` и задать пароль. Compose читает его; без
    файла пароль для PostgreSQL не задан, и контейнер не стартует.
 2. `backend/src/MySite.Web/appsettings.Development.json` — строка подключения, порт `5433`, пароль
    тот же, что в `.env`. В `appsettings.json` строка пустая намеренно, и API останавливается на
@@ -60,12 +108,12 @@ Visual Studio страницу не запускает: Next.js живёт на 
 ```json
 {
   "ConnectionStrings": {
-    "DefaultConnection": "Server=localhost;Port=5433;Database=MySite;User Id=postgres;Password=admin;"
+    "DefaultConnection": "Server=localhost;Port=5433;Database=MySite;User Id=postgres;Password=<пароль из .env>;"
   }
 }
 ```
 
-Оба файла на этой машине уже есть — шаг для нового чекаута. Команды также рассчитывают на
+Команды также рассчитывают на
 глобальный инструмент `dotnet-ef` (если его нет: `dotnet tool install --global dotnet-ef`); локально
 здесь после перехода на .NET 11 остаётся 10.0.9: он работает с проектом и лишь предупреждает, что
 старше runtime. В CI отдельно закреплён `dotnet-ef` 11.0.1; обновлять локальный глобальный
@@ -73,10 +121,8 @@ Visual Studio страницу не запускает: Next.js живёт на 
 
 Дальше — строго по порядку:
 
-1. **Запустить Docker Desktop** и дождаться, пока движок поднимется. У контейнера
-   `restart: always`, поэтому он возвращается вместе с движком.
-2. **Поднять базу** — `docker compose up -d`, затем `docker compose ps`:
-   `mysite_postgres … Up … 0.0.0.0:5433->5432/tcp`.
+1. **Запустить Docker Desktop** и дождаться, пока движок поднимется.
+2. **Поднять базу** из корня — `docker compose up -d --wait postgres`, затем `docker compose ps`.
 3. **Накатить схему** —
    `dotnet ef database update -p src/MySite.Infrastructure.Postgres -s src/MySite.Web`.
    `No migrations were applied. The database is already up to date.` — нормальный ответ, ничего
@@ -132,7 +178,7 @@ Visual Studio страницу не запускает: Next.js живёт на 
 | `backend/src/MySite.Web` | стартовый проект: контроллеры, конвейер, профили запуска |
 | `backend/src/MySite.Web/Content.http` | запрос на каждый эндпоинт и на обе проверки здоровья |
 | `backend/src/MySite.Web/appsettings.Development.json` | строка подключения; не в git |
-| `backend/docker-compose.yml`, `backend/.env` | контейнер PostgreSQL и его учётные данные |
+| `compose.yaml`, `.env` | контейнер PostgreSQL и его учётные данные |
 | `backend/content/site-content.json` | исходные тексты для сида (начальное наполнение и явный сброс; не зеркало БД); сейчас заглушки |
 | `docs/adr/0008-owner-admin-panel-and-sessions.md` | решение об админке, входе владельца и сессиях |
 | `frontend/apps/web/src/app/admin`, `frontend/apps/web/src/_pages/admin` | админка Next.js: маршруты, server actions, экраны |
@@ -159,7 +205,7 @@ JSON не содержит всех правок, учётной записи, �
 
 ### Сохранить базу
 
-Источник — работающий контейнер `mysite_postgres` из текущего Compose. Сценарий проверяет
+Источник — работающий сервис `postgres` проекта `backend` (по меткам Compose). Сценарий проверяет
 образ `postgres:18.6-alpine` и запускает в нём `pg_dump -Fc` с именем базы и пользователем
 из окружения контейнера. В архив попадают схема и данные одной базы. Глобальные роли
 кластера и настройки сервера сохраняйте отдельно, если они понадобятся.
@@ -225,18 +271,14 @@ if ($LASTEXITCODE -ne 0) { throw 'Backup tests failed' }
 ## Остановка и сброс
 
 - Shift+F5 останавливает API; Ctrl+C — `pnpm dev`.
-- `docker compose stop` — останавливает PostgreSQL, контейнер и данные остаются.
-- `docker compose down` — убирает контейнер и сеть; именованный том `postgres-data` остаётся,
-  значит, данные тоже.
-- `docker compose down -v` — удаляет том. Следующий запуск снова требует миграцию и сид:
-  `up -d` → `database update` → `seed` → F5.
+- Из корня выполните `docker compose down`. Удаление тома описано в начале инструкции.
 
 ## Если что-то пошло не так
 
 | Симптом | Вероятная причина | Что делать |
 |---|---|---|
 | API падает на старте с сообщением про пустой `ConnectionStrings:DefaultConnection` | нет `appsettings.Development.json` | создать его с портом `5433` |
-| `docker compose up` ругается на пароль | нет `backend/.env` или его пароль не совпадает с паролем, с которым создан том | скопировать `.env.example`; если том уже создан с другим паролем — `down -v` и начать заново |
+| `docker compose up` ругается на пароль | нет корневого `.env` или пароль неверен | восстановить исходные реквизиты тома |
 | Страница показывает состояние ошибки с кнопкой повтора | API или база лежат | открыть `http://localhost:5054/health/ready`; поднять контейнер и API |
 | Браузер открылся на порту `9137` | выбран профиль IIS Express | выбрать `http` на панели инструментов |
 | `dotnet ef` не может подключиться | контейнер не поднят или строка смотрит на `5432` | `docker compose ps`; приложение должно ходить на `5433` — `5432` занят нативной службой PostgreSQL, и Windows сначала достучится до неё |

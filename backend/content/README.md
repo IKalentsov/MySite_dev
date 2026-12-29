@@ -13,10 +13,11 @@ backup or a mirror of the database.**
 
 ## Writing the file into the database
 
-From `backend/`:
+From the repository root for native development:
 
 ```powershell
-docker compose up -d
+docker compose up -d --wait postgres
+Set-Location backend
 dotnet ef database update -p src/MySite.Infrastructure.Postgres -s src/MySite.Web
 dotnet run --project src/MySite.Web -- seed --file ../../content/site-content.json --preview
 dotnet run --project src/MySite.Web -- seed --file ../../content/site-content.json

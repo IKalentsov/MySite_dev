@@ -1,0 +1,31 @@
+name: Compose smoke
+
+on:
+  pull_request:
+    paths:
+      - "compose.yaml"
+      - ".env.example"
+      - "backend/**"
+      - "frontend/**"
+      - ".github/workflows/compose.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.31.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.18.0
+      - working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @mysite/web exec playwright install --with-deps chromium
+      - run: node frontend/apps/web/e2e/compose.mjs

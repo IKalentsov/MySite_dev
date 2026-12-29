@@ -57,20 +57,36 @@ runs each rule against a deliberately broken fixture assembly that must fail it;
 project starts its own PostgreSQL container through Testcontainers, so Docker has to be running for
 the solution-wide run.
 
-## Database
+## Local Compose stack
+
+Run from the repository root. Copy `.env.example` to `.env` and replace the temporary password.
+For existing data, follow the [backup and transition steps](docs/run-locally.md) first.
+Compose keeps the original project and volume (`backend_postgres-data`).
 
 ```powershell
-docker compose up -d
+docker compose up --build -d
+docker compose ps -a
+docker compose logs --tail 50 migrate api web
+docker compose run --rm --no-deps api seed --file content/site-content.json --preview
+docker compose run --rm --no-deps api seed --file content/site-content.json
+docker compose run --rm --no-deps api password
 docker compose down
 ```
 
-`docker-compose.yml` starts one PostgreSQL service behind a named volume, shaped after the
-DirectoryService project's compose file: the credentials come from `backend/.env` (untracked;
-`.env.example` is the template), the container restarts itself, and the volume is mounted at the
-image's own `PGDATA` rather than at a guessed path. Two differences from that template are
-deliberate and commented in the file: the container is named `mysite_postgres` rather than the
-template's generic `postgres`, which another project already uses, and the image tag is pinned,
-because the volume layout belongs to a PostgreSQL major version.
+PostgreSQL readiness gates EF migrations, then API readiness gates Next.js. Visit localhost:3000
+and localhost:5054/health/ready. Import and password setup are optional. Adding `--confirm`
+to the import can overwrite edits. Rebuild after source changes (no hot reload).
+Only `down -v` removes the volume.
+
+To reproduce the PR smoke test, install the frontend dependencies and Chromium as in
+[End-to-end tests](#end-to-end-tests), then run `node frontend/apps/web/e2e/compose.mjs`
+from the root. It uses a unique project, temporary credentials and dynamic loopback ports,
+checks the public page and owner edits across recreation and removes its own volume.
+
+## Database
+
+For native development run `docker compose up -d --wait postgres` from the root, then switch to
+`backend/` for the migration and API commands below.
 
 **It listens on `localhost:5433`, not 5432.** A native PostgreSQL service is installed on this
 machine and owns port 5432, and Windows resolves `localhost` to `::1` first — a container published
