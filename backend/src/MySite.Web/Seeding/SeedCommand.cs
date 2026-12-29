@@ -6,7 +6,7 @@ using MySite.Application.Content.Seeding;
 
 namespace MySite.Web.Seeding;
 
-/// <summary>Implements the "seed" command that reads a content file and writes it to the database.</summary>
+/// <summary>Implements the "seed" command that reads a content file and previews or applies it.</summary>
 public static class SeedCommand
 {
     /// <summary>The verb that triggers this command.</summary>
@@ -20,7 +20,7 @@ public static class SeedCommand
         return args.Length > 0 && string.Equals(args[0], Verb, StringComparison.Ordinal);
     }
 
-    /// <summary>Runs the seed command: reads a file and writes it to the database.</summary>
+    /// <summary>Runs the seed command: reads a file and previews or applies it.</summary>
     /// <param name="services">The service provider for resolving dependencies.</param>
     /// <param name="args">The full command-line arguments (verb + options).</param>
     /// <param name="cancellationToken">Cancels the operation.</param>
@@ -28,15 +28,21 @@ public static class SeedCommand
     public static async Task<int> RunAsync(
         IServiceProvider services, string[] args, CancellationToken cancellationToken)
     {
-        var filePath = ParseFilePath(args);
-
-        if (filePath is null)
+        var mode = args switch
         {
-            await Console.Error.WriteLineAsync(
-                "The 'seed' command needs a file: --file <path>.", cancellationToken);
+            [Verb, "--file", _] => SeedMode.CreateOnly,
+            [Verb, "--file", _, "--preview"] or [Verb, "--preview", "--file", _] => SeedMode.Preview,
+            [Verb, "--file", _, "--confirm"] or [Verb, "--confirm", "--file", _] => SeedMode.Confirmed,
+            _ => (SeedMode?)null
+        };
+
+        if (mode is null)
+        {
+            await Console.Error.WriteLineAsync("Usage: seed --file <path> [--preview | --confirm]", cancellationToken);
             return 1;
         }
 
+        var filePath = string.Equals(args[1], "--file", StringComparison.Ordinal) ? args[2] : args[3];
         string json;
 
         try
@@ -61,7 +67,7 @@ public static class SeedCommand
         try
         {
             var service = services.GetRequiredService<ISeedContentService>();
-            var result = await service.SeedAsync(json, cancellationToken);
+            var result = await service.SeedAsync(json, mode.Value, cancellationToken);
 
             if (result.Status == SeedContentStatus.Invalid)
             {
@@ -75,7 +81,8 @@ public static class SeedCommand
 
             var outcome = result.Outcome!;
 
-            await Console.Out.WriteLineAsync($"Seeding from '{fullFilePath}'.", cancellationToken);
+            var action = result.Status == SeedContentStatus.Seeded ? "Applied" : "Preview (no writes)";
+            await Console.Out.WriteLineAsync($"{action} from '{fullFilePath}'.", cancellationToken);
             string profileStatus;
 
             if (outcome.ProfileCreated)
@@ -95,6 +102,11 @@ public static class SeedCommand
 
             await Console.Out.WriteLineAsync(
                 $"Projects: created {Count(outcome.ProjectsCreated)}, updated {Count(outcome.ProjectsUpdated)}, unchanged {Count(outcome.ProjectsUnchanged)}.", cancellationToken);
+
+            foreach (var detail in outcome.Details)
+            {
+                await Console.Out.WriteLineAsync(detail, cancellationToken);
+            }
 
             var gaps = result.TranslationGaps;
             if (gaps.Count == 0)
@@ -118,6 +130,12 @@ public static class SeedCommand
                     "Projects in the database but not in the file: " + string.Join("; ", absent), cancellationToken);
             }
 
+            if (result.Status == SeedContentStatus.ConfirmationRequired)
+            {
+                await Console.Error.WriteLineAsync("No changes saved. Review the plan and rerun with --confirm to overwrite.", cancellationToken);
+                return 1;
+            }
+
             return 0;
         }
         catch (DbUpdateException exception)
@@ -134,21 +152,8 @@ public static class SeedCommand
         Exception exception, CancellationToken cancellationToken)
     {
         await Console.Error.WriteLineAsync(
-            $"The seed failed while writing to the database: {exception.Message}.", cancellationToken);
+            $"The seed failed while accessing the database: {exception.Message}.", cancellationToken);
         return 2;
-    }
-
-    private static string? ParseFilePath(string[] args)
-    {
-        for (var i = 1; i < args.Length - 1; i++)
-        {
-            if (string.Equals(args[i], "--file", StringComparison.Ordinal))
-            {
-                return args[i + 1];
-            }
-        }
-
-        return null;
     }
 
     private static string Count(int value) => value.ToString(CultureInfo.InvariantCulture);

@@ -67,8 +67,8 @@ When this work is resumed, it needs:
 
 The owner gives the raw answers; the agent interviews, edits them into copy fit for the page and
 shows every change for approval. An untranslated English text is allowed to fall back to Russian.
-The owner saves approved profile and project texts through `/admin`. Seed can overwrite these
-edits. Contact links still live in `frontend/apps/web/src/shared/config/contact-links.ts`.
+The owner saves approved profile and project texts through `/admin`. Seed requires `--confirm` to overwrite
+these edits. Contact links still live in `frontend/apps/web/src/shared/config/contact-links.ts`.
 
 The first pass covers only the profile (`headline` and `about` in both locales), approved and saved. The project list and the contact links are later passes of the same work.
 Tests that pin the current placeholder content — the seed fixture shape and the e2e copy — will

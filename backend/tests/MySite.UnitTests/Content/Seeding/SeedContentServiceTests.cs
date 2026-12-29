@@ -46,7 +46,7 @@ public sealed class SeedContentServiceTests
 
         var service = new SeedContentService(writer);
 
-        var result = await service.SeedAsync(ValidContent, TestContext.Current.CancellationToken);
+        var result = await service.SeedAsync(ValidContent, SeedMode.CreateOnly, TestContext.Current.CancellationToken);
 
         Assert.Equal(SeedContentStatus.Seeded, result.Status);
         Assert.Empty(result.Errors);
@@ -97,7 +97,7 @@ public sealed class SeedContentServiceTests
 
         var service = new SeedContentService(writer);
 
-        var result = await service.SeedAsync(json, TestContext.Current.CancellationToken);
+        var result = await service.SeedAsync(json, SeedMode.CreateOnly, TestContext.Current.CancellationToken);
 
         Assert.Equal(SeedContentStatus.Seeded, result.Status);
         Assert.Contains(result.TranslationGaps, g => g.Contains("https://example.com/one", StringComparison.Ordinal));
@@ -129,7 +129,7 @@ public sealed class SeedContentServiceTests
         var writer = Substitute.For<IContentSeedWriter>();
         var service = new SeedContentService(writer);
 
-        var result = await service.SeedAsync(json, TestContext.Current.CancellationToken);
+        var result = await service.SeedAsync(json, SeedMode.CreateOnly, TestContext.Current.CancellationToken);
 
         Assert.Equal(SeedContentStatus.Invalid, result.Status);
         Assert.Contains(result.Errors, e => e.Contains("de", StringComparison.Ordinal));
@@ -151,7 +151,7 @@ public sealed class SeedContentServiceTests
         var writer = Substitute.For<IContentSeedWriter>();
         var service = new SeedContentService(writer);
 
-        var result = await service.SeedAsync(json, TestContext.Current.CancellationToken);
+        var result = await service.SeedAsync(json, SeedMode.CreateOnly, TestContext.Current.CancellationToken);
 
         Assert.Equal(SeedContentStatus.Invalid, result.Status);
         Assert.Contains(result.Errors, e => e.Contains("Duplicate", StringComparison.OrdinalIgnoreCase));
@@ -172,7 +172,7 @@ public sealed class SeedContentServiceTests
         var writer = Substitute.For<IContentSeedWriter>();
         var service = new SeedContentService(writer);
 
-        var result = await service.SeedAsync(json, TestContext.Current.CancellationToken);
+        var result = await service.SeedAsync(json, SeedMode.CreateOnly, TestContext.Current.CancellationToken);
 
         Assert.Equal(SeedContentStatus.Invalid, result.Status);
         var allErrors = string.Join(" ", result.Errors);
@@ -194,7 +194,7 @@ public sealed class SeedContentServiceTests
         var writer = Substitute.For<IContentSeedWriter>();
         var service = new SeedContentService(writer);
 
-        var result = await service.SeedAsync(json, TestContext.Current.CancellationToken);
+        var result = await service.SeedAsync(json, SeedMode.CreateOnly, TestContext.Current.CancellationToken);
 
         Assert.Equal(SeedContentStatus.Invalid, result.Status);
         Assert.Contains(result.Errors, e => e.Contains("title", StringComparison.Ordinal));
@@ -213,7 +213,7 @@ public sealed class SeedContentServiceTests
         var writer = Substitute.For<IContentSeedWriter>();
         var service = new SeedContentService(writer);
 
-        var result = await service.SeedAsync(json, TestContext.Current.CancellationToken);
+        var result = await service.SeedAsync(json, SeedMode.CreateOnly, TestContext.Current.CancellationToken);
 
         Assert.Equal(SeedContentStatus.Invalid, result.Status);
         Assert.Contains(result.Errors, e => e.Contains("profile", StringComparison.Ordinal));
@@ -228,7 +228,7 @@ public sealed class SeedContentServiceTests
         var writer = Substitute.For<IContentSeedWriter>();
         var service = new SeedContentService(writer);
 
-        var result = await service.SeedAsync(json, TestContext.Current.CancellationToken);
+        var result = await service.SeedAsync(json, SeedMode.CreateOnly, TestContext.Current.CancellationToken);
 
         Assert.Equal(SeedContentStatus.Invalid, result.Status);
         Assert.Single(result.Errors);
@@ -268,7 +268,7 @@ public sealed class SeedContentServiceTests
         var writer = Substitute.For<IContentSeedWriter>();
         var service = new SeedContentService(writer);
 
-        var result = await service.SeedAsync(json, TestContext.Current.CancellationToken);
+        var result = await service.SeedAsync(json, SeedMode.CreateOnly, TestContext.Current.CancellationToken);
 
         Assert.Equal(SeedContentStatus.Invalid, result.Status);
         Assert.NotEmpty(result.Errors);
@@ -290,7 +290,7 @@ public sealed class SeedContentServiceTests
 
         var service = new SeedContentService(writer);
 
-        var result = await service.SeedAsync(json, TestContext.Current.CancellationToken);
+        var result = await service.SeedAsync(json, SeedMode.CreateOnly, TestContext.Current.CancellationToken);
 
         Assert.Equal(SeedContentStatus.Seeded, result.Status);
         Assert.Empty(result.Errors);
@@ -374,7 +374,7 @@ public sealed class SeedContentServiceTests
             .Returns(new ContentSeedOutcome(true, false, 1, 0, 0, Array.Empty<string>()));
         var service = new SeedContentService(writer);
 
-        var result = await service.SeedAsync(ValueOfLength(field, limit), TestContext.Current.CancellationToken);
+        var result = await service.SeedAsync(ValueOfLength(field, limit), SeedMode.CreateOnly, TestContext.Current.CancellationToken);
 
         Assert.Equal(SeedContentStatus.Seeded, result.Status);
         Assert.Empty(result.Errors);
@@ -456,7 +456,7 @@ public sealed class SeedContentServiceTests
         var writer = Substitute.For<IContentSeedWriter>();
         var service = new SeedContentService(writer);
 
-        var result = await service.SeedAsync(json, TestContext.Current.CancellationToken);
+        var result = await service.SeedAsync(json, SeedMode.CreateOnly, TestContext.Current.CancellationToken);
 
         return (result, writer);
     }

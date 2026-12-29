@@ -1,7 +1,7 @@
 # 01 — Показывать изменения до записи seed
 
 Type: task
-Status: ready-for-agent
+Status: claimed
 Priority: P0
 
 Порядок и зависимости — [ROADMAP, № 3](../../../ROADMAP.md).

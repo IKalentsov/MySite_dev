@@ -154,8 +154,8 @@ The first write surface is the owner-only admin panel ([ADR-0008](docs/adr/0008-
   live in plain model modules, not in client modules. The three admin forms use
   `react-hook-form` with `zod` through `@hookform/resolvers`; the zod schemas are the single
   source of the form types and messages, and the same schemas validate the server action input.
-- **Coexistence with seed.** The seed command keeps its mechanics and is now explicitly initial fill,
-  test fixture and an explicit reset from the file; rerunning it can overwrite content edited in the
+- **Coexistence with seed.** Seed supports initial fill, test fixtures and an explicit reset
+  from the file. Running it with `--confirm` can overwrite content edited in the
   admin panel. The JSON file is not a mirror of the database.
 
 ## Frontend
@@ -228,8 +228,10 @@ service, and their adapters) was removed entirely ([ADR-0006](docs/adr/0006-iden
 
 The second use case is content seeding, and it is deliberately not an HTTP one. `Program.cs`
 dispatches the `seed` verb before the web host starts serving: it reads the file named by `--file`,
-resolves `ISeedContentService`, and turns the result into an exit code (`0` seeded, `1` invalid
-input, `2` database failure). `SeedContentService` (in `Application`) parses and validates the JSON —
+resolves `ISeedContentService`, and turns the result into an exit code (`0` previewed or seeded,
+`1` invalid input or missing confirmation, `2` database failure). With `--preview` the writer
+returns the comparison before mutating entities. By default any update blocks the entire import.
+`--confirm` authorizes updates after a fresh comparison. `SeedContentService` (in `Application`) parses and validates the JSON —
 `ContentSeedParser` and `ContentSeedValidator` are pure functions with no I/O, no clock and no
 database — and hands a `ContentSeedPlan` to `IContentSeedWriter`, which `Infrastructure.Postgres`
 implements as one transaction: the profile is created when the table is empty and updated in place
