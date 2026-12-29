@@ -1,3 +1,5 @@
+import "server-only";
+
 import { getHome, type OwnerProfile, type Project } from "@mysite/api-client";
 
 export type { OwnerProfile, Project };
