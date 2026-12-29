@@ -1,36 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
 
 import { expect, request, test, type APIRequestContext, type Page } from "@playwright/test";
 
-import { adminCredentialsPath } from "./admin-credentials";
-import { adminApiBase, adminWebBase } from "./admin-stack";
-
-/**
- * The full owner path against the real Next.js, API and PostgreSQL stack: sign-in, session
- * cookie, draft/publish/unpublish/delete with the public page reflecting every saved state, the
- * Russian fallback, profile editing and server-side sign-out. The ephemeral password comes from
- * global setup. The whole spec runs against its own database, API and Next server, and every test
- * signs in for its own session; the project test removes the project it created in a finally block.
- */
-const skipWithoutLocalStack = () =>
-  test.skip(
-    process.env.E2E_SKIP_DATA_PATH === "1",
-    "The admin path needs the API and database: see WORKFLOW.md, End-to-end tests.",
-  );
+const adminApiBase = process.env.E2E_ADMIN_API;
+const adminWebBase = process.env.E2E_ADMIN;
+const password = process.env.E2E_PASSWORD ?? "";
 
 test.describe("administration panel", () => {
-  let password = "";
   let api: APIRequestContext;
 
   test.beforeAll(async () => {
-    const credentials = JSON.parse(readFileSync(adminCredentialsPath(), "utf8")) as {
-      password?: string;
-    };
-    password = credentials.password ?? process.env.E2E_ADMIN_PASSWORD ?? "";
-
-    if (!password) {
-      throw new Error("The ephemeral owner password was not prepared by global setup.");
+    if (!password || !adminApiBase || !adminWebBase) {
+      throw new Error("Missing isolated admin environment.");
     }
 
     api = await request.newContext({ baseURL: adminApiBase });
@@ -62,8 +43,6 @@ test.describe("administration panel", () => {
   test("anonymous visitors see the login, a wrong password is rejected and the right one opens the list", async ({
     page,
   }) => {
-    skipWithoutLocalStack();
-
     const anonymousAdmin = await api.get("/api/v1/admin/projects");
     expect(anonymousAdmin.status()).toBe(401);
     expect(anonymousAdmin.headers()["content-type"]).toContain("application/problem+json");
@@ -102,7 +81,6 @@ test.describe("administration panel", () => {
   test("a new draft stays hidden, publishing shows both languages, removing English falls back, unpublishing hides, deletion removes it", async ({
     page,
   }) => {
-    skipWithoutLocalStack();
     const createdLink = `https://example.com/e2e-admin-project-${randomUUID()}`;
     const projectTitleRu = "E2E админский проект";
     const projectTitleEn = "E2E admin project";
@@ -204,7 +182,6 @@ test.describe("administration panel", () => {
   });
 
   test("a saved profile is visible on the public page after a refresh", async ({ page }) => {
-    skipWithoutLocalStack();
     await signInWithSession(page);
     await page.goto("/admin/profile");
 
@@ -216,12 +193,20 @@ test.describe("administration panel", () => {
     await page.goto("/ru");
     await expect(page.getByText("E2E заголовок профиля")).toBeVisible();
     await expect(page.getByText("E2E текст профиля обо мне")).toBeVisible();
+    await expect(page.getByRole("article")).toHaveCount(3);
+
+    // The public suite has its own pagination fixture and keeps the original profile.
+    await page.goto(`${process.env.E2E_PUBLIC}/ru`);
+    await expect(page.getByRole("article")).toHaveCount(22);
+    await expect(page.getByText("E2E заголовок профиля")).toHaveCount(0);
+    await expect(
+      page.getByText("Заглушка: .NET-разработчик, восемь лет в промышленной разработке"),
+    ).toBeVisible();
   });
 
   test("signing out revokes the session on the server and another visit asks for the password again", async ({
     page,
   }) => {
-    skipWithoutLocalStack();
     const sessionToken = await signInWithSession(page);
     await page.goto("/admin");
     await expect(page.getByRole("heading", { name: "Портфолио-проекты" })).toBeVisible();

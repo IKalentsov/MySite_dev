@@ -8,7 +8,7 @@
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "node --test e2e/database.test.mjs && node e2e/run.mjs"
   },
   "dependencies": {
     "@mysite/api-client": "workspace:*",

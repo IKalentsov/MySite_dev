@@ -213,7 +213,7 @@ apps/web/src/app → _pages → widgets → features → entities → shared
   a card whose props name the fields it renders: the generated contract stays the single source of
   truth, while no layer below `pages` imports the API client.
 - The gates, from `frontend/`, are `pnpm lint`, `pnpm typecheck`, `pnpm build` and `pnpm test`
-  (Vitest, then Playwright; the data-path e2e needs the local stack). Playwright alone is
+  (Vitest, then Playwright; the data-path E2E starts its own stack). Playwright alone is
   `pnpm --filter @mysite/web test:e2e`. The exact commands, prerequisites, hook and CI are in
   `WORKFLOW.md`.
 
@@ -355,14 +355,12 @@ The frontend's test contour is installed: Vitest 5.1.2 with React
 Testing Library and MSW in `apps/web`, and Playwright 1.66.0 in `apps/web/e2e`. Component tests cover
 the synchronous view and the route's loading and error files; MSW covers the API client and the
 server-side cursor walk (including 20 + 1 and 20 + 20 + 1 pages); and Playwright drives the
-server-rendered page against the real API and database. The CI frontend job starts PostgreSQL, runs
-the migrations, seeds the shipped content plus the 19-project pagination fixture, starts the API
-and runs the data-path specs without a skip, so the project beyond the first page is checked
-through Next.js → API → PostgreSQL. Local public setup also seeds the configured database and can
-overwrite edited content. The admin project uses Next on 3101, an API on 5055 and, by default,
-`mysite_e2e_admin` on the same PostgreSQL server. Concurrent runs share that name and a
-temporary credentials path. `E2E_SKIP_DATA_PATH=1` skips setup and data tests but still loads
-the server configuration. See [the E2E prerequisites](WORKFLOW.md#end-to-end-tests). The asynchronous Server Component itself is tested by no runner, which is why its
+server-rendered page against the real API and database. Local and CI runs use `apps/web/e2e/run.mjs`.
+Each run owns a PostgreSQL container with two newly migrated databases, distinct API and Next
+processes on dynamic loopback ports and private copies of the built frontend. Only public checks
+receive the pagination fixture. Sequential admin checks use a temporary owner and verify that
+profile edits leave the public suite unchanged. The local opt-out starts only public Next.js.
+See [the E2E prerequisites](WORKFLOW.md#end-to-end-tests). The asynchronous Server Component itself is tested by no runner, which is why its
 data path is an end-to-end test. The frontend gates are the generated-client diff, lint, typecheck,
 build, `test` and `test:e2e`.
 

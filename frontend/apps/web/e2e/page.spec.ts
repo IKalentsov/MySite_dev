@@ -1,21 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-/**
- * The data path of the home page against the real local API and PostgreSQL: the page
- * must show the seeded content, drop unpublished projects, fall back to Russian where
- * the English translation is missing (ADR-0005) and switch locale through the URL.
- * Prerequisites: `pnpm build`, a running API on :5054 and the seeded database
- * (ticket 08); the exact commands are in WORKFLOW.md. The pagination spec also needs the
- * fixture file `e2e/fixtures/many-projects.json` seeded into the same database; see the
- * fixture's README. Set `E2E_SKIP_DATA_PATH=1` to run the stack-free specs only.
- */
 const publishedProjects = ["DirectoryService", "MySite", "Harness"];
 
-/**
- * The data path needs the seeded database and the API on :5054, which CI now provides.
- * The skip is an explicit local opt-out for running only the stack-free specs. The smoke,
- * responsive and theme specs run everywhere.
- */
 const skipWithoutLocalStack = () =>
   test.skip(
     process.env.E2E_SKIP_DATA_PATH === "1",
