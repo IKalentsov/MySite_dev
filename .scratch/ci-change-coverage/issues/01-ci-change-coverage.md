@@ -1,7 +1,7 @@
 # 01 — Проверить, какие изменения запускают E2E
 
 Type: task
-Status: ready-for-agent
+Status: claimed
 Priority: P1
 
 Порядок и зависимости — [ROADMAP, № 6](../../../ROADMAP.md).
