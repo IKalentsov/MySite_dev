@@ -11,6 +11,10 @@
 .vs
 appsettings.Development.json
 
+# Local PostgreSQL backups
+*.dump
+*.dump.sha256
+
 
 # Build results
 [Dd]ebug/
