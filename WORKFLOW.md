@@ -230,6 +230,17 @@ Only the public database receives the 19 extra pagination projects. Only the adm
 an owner with a random password. The four admin scenarios run one at a time. Both suites start
 their own API and Next processes with separate copies of the production build.
 
+| Spec | What it checks |
+|---|---|
+| `e2e/home.spec.ts` | Redirect from `/` to `/ru` and the document language |
+| `e2e/page.spec.ts` | Profile, publication visibility, translation fallback, locale switch, cursor pagination, reflow at 320 and 360 px and system theme |
+| `e2e/admin.spec.ts` | Sign-in, project publication, profile edits, isolation from the public database and sign-out |
+
+The screen's four states are component-level facts and live in Vitest: `_pages/home/ui/home-page-view.test.tsx`
+covers empty, success and both partial results, `src/__tests__/loading.test.tsx` the loading skeleton and
+`src/__tests__/error-boundary.test.tsx` the error boundary with its retry. Playwright checks the data path
+those components receive from the real API.
+
 For a local smoke, layout and theme check without Docker or the backend, use the built frontend:
 
 ```powershell
