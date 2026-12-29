@@ -51,7 +51,7 @@ has the two commands and the CI checks.
 
 Every version is stated once, in the `catalog:` of `pnpm-workspace.yaml`; a package's
 `package.json` says `"catalog:"` and never repeats a range. The workspace expects Node 24 or newer
-and pnpm 12.9.1 (`engines.node`, `devEngines.packageManager`), and the lockfile is
+and pnpm 12.31.0 (`engines.node`, `devEngines.packageManager`), and the lockfile is
 `pnpm-lock.yaml`.
 
 ## Boundaries
