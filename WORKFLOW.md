@@ -191,18 +191,28 @@ passes `LEFTHOOK_CONFIG` explicitly instead of relying on `lefthook install`.
 
 ### GitHub Actions
 
-Both workflows check pushes to `develop` and `master`. Backend checks pull requests targeting
-either branch. Frontend checks pull requests targeting any branch. Each automatic run also
-requires a matching file change.
+- [Backend](.github/workflows/backend.yml) builds and tests the solution and checks the committed OpenAPI document.
+- [Frontend](.github/workflows/frontend.yml) checks the generated client, lint, types, build and Vitest, then runs Playwright against Next.js, the API and PostgreSQL. API behaviour, migrations and seed data can change even when the schema stays the same.
+- [Compose smoke](.github/workflows/compose.yml) runs the [Compose smoke test](#local-compose-stack) on pull requests only.
 
-| Workflow | Runs when the change touches |
-|---|---|
-| `.github/workflows/backend.yml` | `backend/**` except Markdown, or the workflow itself |
-| `.github/workflows/frontend.yml` | `frontend/**` except Markdown, `backend/docs/openapi.json` or the workflow itself |
+The PR columns use the target branch and the full PR diff. For a mixed change, combine the
+workflows from all matching rows. A push to any other branch triggers no push workflow, but
+updating an open PR can still trigger its PR checks.
 
-Markdown files under `backend/` and `frontend/` are excluded from those path filters. A change
-limited to `docs/`, `.scratch/`, `.agents/`, the root Markdown files or a README inside `backend/`
-or `frontend/` creates no run, even after a merge into `master`.
+| Changed files | PR to `develop` or `master` | PR to another branch | Push to `develop` or `master` |
+|---|---|---|---|
+| `backend/**` except `*.md`, including API code, migrations, seed, tests, build settings and `backend/docs/openapi.json` | Backend, Frontend, Compose | Frontend, Compose | Backend, Frontend |
+| `frontend/**` except `*.md`, including workspace settings and Playwright tests | Frontend, Compose | Frontend, Compose | Frontend |
+| `compose.yaml` or `.env.example` at the root | Compose | Compose | — |
+| `.github/workflows/backend.yml` | Backend | — | Backend |
+| `.github/workflows/frontend.yml` | Frontend | Frontend | Frontend |
+| `.github/workflows/compose.yml` | Compose | Compose | — |
+| `*.md` inside `backend/` or `frontend/` | Compose | Compose | — |
+| Other paths, including root Markdown, `docs/`, `.scratch/` and root `.dockerignore` | — | — | — |
+
+For example, editing a frontend README alongside API code runs all three workflows on a PR
+to `develop`. Editing that README alone runs only Compose. The Compose build contexts are
+`./backend` and `./frontend`, each with its own `.dockerignore`.
 
 Once `workflow_dispatch` is on the default branch (`master`), open **Actions**, select
 **Backend** or **Frontend**, choose **Run workflow** and select the branch to check.
@@ -210,11 +220,7 @@ Manual runs bypass path filters. Start each workflow separately to run both.
 For the same workflow and branch, a new manual run cancels an earlier manual run
 and leaves automatic checks running.
 
-The generated schema `backend/docs/openapi.json` is the one deliberate overlap: the backend
-workflow checks that it matches the backend, and the frontend workflow checks that the committed
-client types were regenerated from it.
-
-In `.github/workflows/frontend.yml`, with pnpm 12.9.1, Node 24.18.0 and .NET SDK 11.0.101
+In `.github/workflows/frontend.yml`, with pnpm 12.31.0, Node 24.18.0 and .NET SDK 11.0.101
 pinned, the job runs
 `pnpm install --frozen-lockfile` → `pnpm --filter @mysite/api-client generate` → `git diff
 --exit-code -- frontend/packages/api-client` → `pnpm lint` → `pnpm typecheck` → `pnpm build` →
