@@ -12,6 +12,7 @@
 appsettings.Development.json
 
 # Local PostgreSQL backups
+/backups/
 *.dump
 *.dump.sha256
 

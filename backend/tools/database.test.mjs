@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import test from "node:test";
@@ -14,7 +13,9 @@ const backend = join(import.meta.dirname, "..");
 const dll = "src/MySite.Web/bin/Debug/net11.0/MySite.Web.dll";
 
 function workspace(t) {
-  const dir = mkdtempSync(join(tmpdir(), "mysite-"));
+  const backups = join(backend, "..", "backups");
+  mkdirSync(backups, { recursive: true });
+  const dir = mkdtempSync(join(backups, "test-"));
   t.after(() => rmSync(dir, { recursive: true }));
   return dir;
 }
