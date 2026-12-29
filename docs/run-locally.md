@@ -143,6 +143,77 @@ Visual Studio страницу не запускает: Next.js живёт на 
 продолжать параллельно. Загружать фикстуры в рабочую базу не нужно. Для одного Vitest достаточно
 `pnpm --filter @mysite/web test`. Локально `E2E_SKIP_DATA_PATH=1` оставляет проверки без данных.
 
+## Резервная копия PostgreSQL
+
+Перед сменой тома, повторным seed или сбросом сохраните базу и проверьте восстановление.
+JSON не содержит всех правок, учётной записи, сессий и истории миграций.
+Команды ниже выполняются в PowerShell из `backend/` с Node 24.18.0 и Docker Desktop.
+
+### Сохранить базу
+
+Источник — работающий контейнер `mysite_postgres` из текущего Compose. Сценарий проверяет
+образ `postgres:18.6-alpine` и запускает в нём `pg_dump -Fc` с именем базы и пользователем
+из окружения контейнера. В архив попадают схема и данные одной базы. Глобальные роли
+кластера и настройки сервера сохраняйте отдельно, если они понадобятся.
+
+```powershell
+$dir = '..\backups'
+New-Item -ItemType Directory -Force -Path $dir -ErrorAction Stop | Out-Null
+$file = Join-Path $dir ("mysite-{0:yyyyMMdd-HHmmss}.dump" -f (Get-Date))
+node tools/database.mjs backup $file
+if ($LASTEXITCODE -ne 0) { throw 'Backup failed' }
+```
+
+При успехе увидите `Backup complete.` Сохраните вместе `.dump` и соседний `.dump.sha256`.
+Сценарий откажется перезаписать любой из них. Сумма позволяет заметить повреждение.
+Оба файла лежат в `backups/` в корне проекта. Git и Docker исключают эту папку целиком.
+**Дамп не зашифрован и содержит данные владельца.** Не прикладывайте его к PR, логам
+и артефактам CI. При очистке удаляйте ненужный дамп вместе с его `.sha256`.
+
+### Проверить восстановление
+
+Используйте только доверенную копию. В том же сеансе оставьте `$file` из предыдущего шага,
+в новом задайте полный путь к нужному `.dump`. Выберите свободное имя с префиксом
+`mysite_restore_` и суффиксом из 1–48 строчных латинских букв, цифр или подчёркиваний.
+
+```powershell
+$target = 'mysite_restore_check'
+$message = node tools/database.mjs restore $file $target
+if ($LASTEXITCODE -ne 0 -or $message -notmatch '^Restored into isolated container ([a-f0-9]{64})$') {
+    throw 'Restore failed'
+}
+$id = $Matches[1]
+try {
+    docker exec $id psql -XAt -U postgres -d $target -c 'SELECT count(*) FROM "__EFMigrationsHistory"'
+    if ($LASTEXITCODE -ne 0) { throw 'Migration check failed' }
+} finally {
+    docker stop $id | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Cleanup failed' }
+}
+```
+
+Сверьте число миграций с источником. После проверки SHA-256 сценарий создаёт одноимённые
+новые контейнер и базу на том же образе, без сети, портов и рабочего тома. Занятое имя
+останавливает запуск. `pg_restore` применяет дамп одной транзакцией с `--no-owner --no-acl`.
+При ошибке сценарий удаляет созданный контейнер. При успехе он возвращает ID для проверки.
+Остановка удаляет контейнер и его временный том благодаря `--rm`. Если сеанс прервался,
+сверьте имя и ID через `docker ps -a` и остановите только свой проверочный контейнер.
+Не подключайте к нему сайт и не запускайте seed или миграции поверх копии.
+
+### Проверить сценарий на синтетических данных
+
+```powershell
+dotnet build MySite.slnx -m:1
+if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+node --test tools/database.test.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Backup tests failed' }
+```
+
+Нужен `dotnet ef`. Тест создаёт две временные PostgreSQL с портами только на loopback,
+сравнивает все восемь таблиц до повторного входа, проверяет чтение на русском и английском,
+вход владельца и видимость черновиков. Он также проверяет отказы при занятой цели
+и повреждённой копии. Рабочая база и публичный сайт в этом тесте не участвуют.
+
 ## Остановка и сброс
 
 - Shift+F5 останавливает API; Ctrl+C — `pnpm dev`.
