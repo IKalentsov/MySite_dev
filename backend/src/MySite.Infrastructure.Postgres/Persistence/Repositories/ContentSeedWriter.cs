@@ -1,12 +1,20 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Unicode;
 using Microsoft.EntityFrameworkCore;
 using MySite.Application.Content.Seeding;
 using MySite.Domain.Content;
 
 namespace MySite.Infrastructure.Postgres.Persistence.Repositories;
 
-/// <summary>Writes a validated seed plan to the database inside one transaction.</summary>
+/// <summary>Evaluates and optionally writes a validated seed plan inside one transaction.</summary>
 internal sealed class ContentSeedWriter : IContentSeedWriter
 {
+    private static readonly JsonSerializerOptions DisplayOptions = new()
+    {
+        Encoder = JavaScriptEncoder.Create(UnicodeRanges.All)
+    };
+
     private readonly MySiteDbContext _context;
 
     /// <summary>Creates the writer with the specified database context.</summary>
@@ -20,8 +28,6 @@ internal sealed class ContentSeedWriter : IContentSeedWriter
     public async Task<ContentSeedOutcome> SeedAsync(
         ContentSeedPlan plan, CancellationToken cancellationToken)
     {
-        var now = DateTime.UtcNow;
-
         await using var transaction =
             await _context.Database.BeginTransactionAsync(cancellationToken);
 
@@ -31,21 +37,16 @@ internal sealed class ContentSeedWriter : IContentSeedWriter
             .OrderBy(p => p.CreatedAtUtc)
             .FirstOrDefaultAsync(cancellationToken);
 
-        bool profileCreated = false;
-        bool profileUpdated = false;
+        var details = new List<string>();
+        foreach (var locale in Locale.All)
+        {
+            var old = profile?.Translations.SingleOrDefault(t => t.Locale == locale);
+            var next = plan.Profile.Texts.SingleOrDefault(t => t.Locale == locale);
+            Compare(details, $"Profile {locale.Value}.headline", old?.Headline, next?.Headline);
+            Compare(details, $"Profile {locale.Value}.about", old?.About, next?.About);
+        }
 
-        if (profile is null)
-        {
-            profile = OwnerProfile.Create(Guid.NewGuid(), now, now);
-            profile.ReplaceTexts(plan.Profile.Texts);
-            _context.OwnerProfiles.Add(profile);
-            profileCreated = true;
-        }
-        else if (!ProfileMatches(profile, plan.Profile.Texts))
-        {
-            ReplaceProfile(profile, plan.Profile.Texts, now);
-            profileUpdated = true;
-        }
+        var profileUpdated = profile is not null && details.Count > 0;
 
         // --- Projects (identity by link) ---
         var projects = await _context.Projects
@@ -53,159 +54,116 @@ internal sealed class ContentSeedWriter : IContentSeedWriter
             .Include(p => p.Stack)
             .ToListAsync(cancellationToken);
 
-        int created = 0;
-        int updated = 0;
-        int unchanged = 0;
-
+        var additions = new List<ProjectSeed>();
+        var updates = new List<(Project Stored, ProjectSeed Seed)>();
         foreach (var seed in plan.Projects)
         {
             var stored = projects.Find(p => string.Equals(p.Link, seed.Link, StringComparison.Ordinal));
-
             if (stored is null)
             {
-                var project = Project.Create(
-                    Guid.NewGuid(),
-                    seed.Link,
-                    seed.Year,
-                    seed.SortOrder,
-                    seed.IsPublished,
-                    now,
-                    now);
-                project.ReplaceTexts(seed.Texts);
-                project.ReplaceStack(seed.Stack);
-                _context.Projects.Add(project);
-                created++;
+                details.Add($"{seed.Link} created");
+                additions.Add(seed);
             }
-            else if (!ProjectMatches(stored, seed))
+            else if (CompareProject(details, stored, seed))
             {
-                ReplaceProject(stored, seed, now);
-                updated++;
+                updates.Add((stored, seed));
             }
             else
             {
-                unchanged++;
+                details.Add($"{seed.Link} unchanged");
             }
         }
 
-        // --- Absent links (never delete) ---
-        var planLinks = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var seed in plan.Projects)
-        {
-            planLinks.Add(seed.Link);
-        }
-
+        var planLinks = plan.Projects.Select(p => p.Link).ToHashSet(StringComparer.Ordinal);
         var absentLinks = projects
             .Where(p => !planLinks.Contains(p.Link))
             .Select(p => p.Link)
             .OrderBy(l => l, StringComparer.Ordinal)
             .ToList();
 
+        var outcome = new ContentSeedOutcome(
+            profile is null,
+            profileUpdated,
+            additions.Count,
+            updates.Count,
+            plan.Projects.Count - additions.Count - updates.Count,
+            absentLinks)
+        {
+            Details = details
+        };
+
+        if (plan.Mode == SeedMode.Preview)
+        {
+            return outcome with { Status = SeedContentStatus.Previewed };
+        }
+
+        if (plan.Mode != SeedMode.Confirmed && (profileUpdated || updates.Count > 0))
+        {
+            return outcome with { Status = SeedContentStatus.ConfirmationRequired };
+        }
+
+        var now = DateTime.UtcNow;
+        if (profile is null)
+        {
+            profile = OwnerProfile.Create(Guid.NewGuid(), now, now);
+            profile.ReplaceTexts(plan.Profile.Texts);
+            _context.OwnerProfiles.Add(profile);
+        }
+        else if (profileUpdated)
+        {
+            ReplaceProfile(profile, plan.Profile.Texts, now);
+        }
+
+        foreach (var seed in additions)
+        {
+            var project = Project.Create(Guid.NewGuid(), seed.Link, seed.Year, seed.SortOrder, seed.IsPublished, now, now);
+            project.ReplaceTexts(seed.Texts);
+            project.ReplaceStack(seed.Stack);
+            _context.Projects.Add(project);
+        }
+
+        foreach (var (stored, seed) in updates)
+        {
+            ReplaceProject(stored, seed, now);
+        }
+
         await _context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-
-        return new ContentSeedOutcome(
-            profileCreated,
-            profileUpdated,
-            created,
-            updated,
-            unchanged,
-            absentLinks);
+        return outcome;
     }
 
-    /// <summary>Checks whether the profile's translations match the expected texts.</summary>
-    private static bool ProfileMatches(
-        OwnerProfile profile, IReadOnlyList<ProfileText> texts)
+    private static bool CompareProject(List<string> details, Project project, ProjectSeed seed)
     {
-        if (profile.Translations.Count != texts.Count)
+        var before = details.Count;
+        Compare(details, $"{seed.Link} year", project.Year, seed.Year);
+        Compare(details, $"{seed.Link} sortOrder", project.SortOrder, seed.SortOrder);
+        Compare(details, $"{seed.Link} isPublished", project.IsPublished, seed.IsPublished);
+
+        foreach (var locale in Locale.All)
         {
-            return false;
+            var old = project.Translations.SingleOrDefault(t => t.Locale == locale);
+            var next = seed.Texts.SingleOrDefault(t => t.Locale == locale);
+            Compare(details, $"{seed.Link} {locale.Value}.title", old?.Title, next?.Title);
+            Compare(details, $"{seed.Link} {locale.Value}.summary", old?.Summary, next?.Summary);
         }
 
-        foreach (var text in texts)
+        var stack = project.Stack.OrderBy(s => s.Position).Select(s => s.Name).ToArray();
+        if (!stack.SequenceEqual(seed.Stack, StringComparer.Ordinal))
         {
-            var translation = profile.Translations.FirstOrDefault(t =>
-                t.Locale.Equals(text.Locale));
-
-            if (translation is null)
-            {
-                return false;
-            }
-
-            if (!string.Equals(translation.Headline, text.Headline, StringComparison.Ordinal))
-            {
-                return false;
-            }
-
-            if (!string.Equals(translation.About, text.About, StringComparison.Ordinal))
-            {
-                return false;
-            }
+            var previous = JsonSerializer.Serialize(stack, DisplayOptions);
+            var nextStack = JsonSerializer.Serialize(seed.Stack, DisplayOptions);
+            details.Add($"{seed.Link} stack: {previous} -> {nextStack}");
         }
 
-        return true;
+        return details.Count != before;
     }
 
-    /// <summary>Checks whether the project's data matches the expected seed values.</summary>
-    private static bool ProjectMatches(Project project, ProjectSeed seed)
+    private static void Compare<T>(List<string> details, string field, T previous, T next)
     {
-        if (project.Year != seed.Year)
+        if (!EqualityComparer<T>.Default.Equals(previous, next))
         {
-            return false;
+            details.Add($"{field}: {JsonSerializer.Serialize(previous, DisplayOptions)} -> {JsonSerializer.Serialize(next, DisplayOptions)}");
         }
-
-        if (project.SortOrder != seed.SortOrder)
-        {
-            return false;
-        }
-
-        if (project.IsPublished != seed.IsPublished)
-        {
-            return false;
-        }
-
-        // Compare translations.
-        var projectTexts = project.Translations.ToList();
-        if (projectTexts.Count != seed.Texts.Count)
-        {
-            return false;
-        }
-
-        foreach (var seedText in seed.Texts)
-        {
-            var translation = projectTexts.FirstOrDefault(t => t.Locale.Equals(seedText.Locale));
-
-            if (translation is null)
-            {
-                return false;
-            }
-
-            if (!string.Equals(translation.Title, seedText.Title, StringComparison.Ordinal))
-            {
-                return false;
-            }
-
-            if (!string.Equals(translation.Summary, seedText.Summary, StringComparison.Ordinal))
-            {
-                return false;
-            }
-        }
-
-        // Compare stack.
-        var stackItems = project.Stack.OrderBy(s => s.Position).ToList();
-        if (stackItems.Count != seed.Stack.Count)
-        {
-            return false;
-        }
-
-        for (var i = 0; i < seed.Stack.Count; i++)
-        {
-            if (!string.Equals(stackItems[i].Name, seed.Stack[i], StringComparison.Ordinal))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /// <summary>Replaces the profile's texts and attaches any newly created translations.</summary>

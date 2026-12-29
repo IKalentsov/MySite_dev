@@ -15,4 +15,12 @@ public sealed record ProjectSeed(
     IReadOnlyList<string> Stack);
 
 /// <summary>The full plan derived from a validated content file.</summary>
-public sealed record ContentSeedPlan(ProfileSeed Profile, IReadOnlyList<ProjectSeed> Projects);
+public sealed record ContentSeedPlan(ProfileSeed Profile, IReadOnlyList<ProjectSeed> Projects, SeedMode Mode);
+
+/// <summary>Controls whether the plan may change stored content.</summary>
+public enum SeedMode
+{
+    CreateOnly,
+    Preview,
+    Confirmed
+}

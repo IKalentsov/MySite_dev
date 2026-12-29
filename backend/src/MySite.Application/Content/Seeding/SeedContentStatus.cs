@@ -7,5 +7,8 @@ public enum SeedContentStatus
     Seeded,
 
     /// <summary>The input was invalid and nothing was written.</summary>
-    Invalid
+    Invalid,
+
+    Previewed,
+    ConfirmationRequired
 }

@@ -5,6 +5,7 @@ using MySite.Application;
 using MySite.Application.Content.Seeding;
 using MySite.Domain.Content;
 using MySite.Infrastructure.Postgres;
+using MySite.Web.Seeding;
 using Xunit;
 
 namespace MySite.IntegrationTests;
@@ -139,7 +140,104 @@ public sealed class SeedContentTests : IAsyncLifetime
         Assert.Equal(3, snapshot.ProjectTranslations);
     }
 
-    private async Task<SeedContentResult> SeedAsync(string json)
+    [Fact]
+    public async Task PreviewAndRefusalLeaveEvenNewProjectsUnwrittenUntilConfirmed()
+    {
+        await SeedAsync(SeedFiles.OneProject(includeEnglish: false));
+        var before = await SnapshotAsync();
+        var json = SeedFiles.TwoProjects().Replace("ru headline", "changed", StringComparison.Ordinal);
+
+        var preview = await SeedAsync(json, SeedMode.Preview);
+        Assert.Equal(SeedContentStatus.Previewed, preview.Status);
+        Assert.Contains(preview.Outcome!.Details, line => line.Contains("ru.headline", StringComparison.Ordinal));
+        Assert.Contains(preview.Outcome.Details, line => line.Contains("en.title", StringComparison.Ordinal));
+        Assert.Contains(preview.Outcome.Details, line => line.Contains("stack", StringComparison.Ordinal));
+        Assert.Equal(0, await RunCommandAsync(json, "--preview"));
+        Assert.Equal(before, await SnapshotAsync());
+        Assert.Equal(1, await RunCommandAsync(json));
+        Assert.Equal(before, await SnapshotAsync());
+        Assert.Equal(1, await RunCommandAsync(json, "--preview", "--confirm"));
+        Assert.Equal(before, await SnapshotAsync());
+        var applied = await SeedAsync(json, SeedMode.Confirmed);
+        Assert.Equal(SeedContentStatus.Seeded, applied.Status);
+        Assert.Equal(preview.Outcome.Details, applied.Outcome!.Details);
+        Assert.Equal(preview.Outcome.ProjectsCreated, applied.Outcome.ProjectsCreated);
+        Assert.Equal(preview.Outcome.ProjectsUpdated, applied.Outcome.ProjectsUpdated);
+        var after = await SnapshotAsync();
+        Assert.Equal(2, after.Projects);
+        Assert.Equal(3, after.ProjectTranslations);
+        Assert.Equal(3, after.StackItems);
+        Assert.Equal(0, await RunCommandAsync(json));
+        Assert.Equal(after, await SnapshotAsync());
+    }
+
+    [Fact]
+    public async Task ProfileChangeAloneRequiresConfirmation()
+    {
+        var json = SeedFiles.TwoProjects();
+        await SeedAsync(json);
+        var changed = json.Replace("ru headline", "new headline", StringComparison.Ordinal);
+
+        Assert.Equal(1, await RunCommandAsync(changed));
+        Assert.Equal(0, await RunCommandAsync(json));
+        Assert.Equal(0, await RunCommandAsync(changed, "--confirm"));
+        Assert.Equal(0, await RunCommandAsync(changed));
+        Assert.Equal(1, await RunCommandAsync(json));
+    }
+
+    [Fact]
+    public async Task StackReorderingAloneRequiresConfirmation()
+    {
+        await SeedAsync(SeedFiles.OneProjectWithStack("a", "b"));
+        var reordered = SeedFiles.OneProjectWithStack("b", "a");
+        Assert.Equal(1, await RunCommandAsync(reordered));
+        Assert.Equal(0, await RunCommandAsync(reordered, "--confirm"));
+        var project = await ReadProjectAsync(SeedFiles.FirstLink);
+        Assert.Equal(["b", "a"], project.Stack.OrderBy(item => item.Position).Select(item => item.Name), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task InvalidSecondProjectPreventsAllWritesEvenWhenConfirmed()
+    {
+        await SeedAsync(SeedFiles.OneProject(includeEnglish: false));
+        var before = await SnapshotAsync();
+        var invalid = SeedFiles.TwoProjects().Replace(SeedFiles.SecondLink, SeedFiles.FirstLink, StringComparison.Ordinal);
+        Assert.Equal(1, await RunCommandAsync(invalid, "--confirm"));
+        Assert.Equal(before, await SnapshotAsync());
+    }
+
+    [Fact]
+    public async Task ChangedLinkCreatesAnotherProjectAndKeepsTheOriginal()
+    {
+        var json = SeedFiles.OneProject(includeEnglish: true);
+        Assert.Equal(0, await RunCommandAsync(json));
+        var original = await ReadProjectAsync(SeedFiles.FirstLink);
+        var moved = json.Replace(SeedFiles.FirstLink, SeedFiles.SecondLink, StringComparison.Ordinal);
+        Assert.Equal(0, await RunCommandAsync(moved, "--preview"));
+        Assert.Equal(1, (await SnapshotAsync()).Projects);
+        Assert.Equal(0, await RunCommandAsync(moved));
+        Assert.Equal(original.Id, (await ReadProjectAsync(SeedFiles.FirstLink)).Id);
+        Assert.NotEqual(original.Id, (await ReadProjectAsync(SeedFiles.SecondLink)).Id);
+    }
+
+    private async Task<int> RunCommandAsync(string json, params string[] options)
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            var token = TestContext.Current.CancellationToken;
+            await File.WriteAllTextAsync(file, json, token);
+            await using var provider = CreateProvider();
+            await using var scope = provider.CreateAsyncScope();
+            return await SeedCommand.RunAsync(scope.ServiceProvider, ["seed", "--file", file, .. options], token);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    private ServiceProvider CreateProvider()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
@@ -152,12 +250,17 @@ public sealed class SeedContentTests : IAsyncLifetime
         services.AddApplication();
         services.AddInfrastructure(configuration);
 
-        await using var provider = services.BuildServiceProvider();
+        return services.BuildServiceProvider();
+    }
+
+    private async Task<SeedContentResult> SeedAsync(string json, SeedMode mode = SeedMode.Confirmed)
+    {
+        await using var provider = CreateProvider();
         await using var scope = provider.CreateAsyncScope();
 
         var service = scope.ServiceProvider.GetRequiredService<ISeedContentService>();
 
-        return await service.SeedAsync(json, TestContext.Current.CancellationToken);
+        return await service.SeedAsync(json, mode, TestContext.Current.CancellationToken);
     }
 
     private async Task<DatabaseSnapshot> SnapshotAsync()

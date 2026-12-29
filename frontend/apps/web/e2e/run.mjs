@@ -186,7 +186,7 @@ async function stack(suite, db, ownerPassword) {
       backend,
       settings,
     );
-    const seed = (file) => start("dotnet", [dll, "seed", "--file", file], backend, settings);
+    const seed = (file) => start("dotnet", [dll, "seed", "--file", file, "--confirm"], backend, settings);
     await seed(join(backend, "content/site-content.json"));
     if (suite === "public") await seed(join(import.meta.dirname, "fixtures/many-projects.json"));
     else await start("dotnet", [dll, "password"], backend, settings, ownerPassword);
