@@ -1,7 +1,7 @@
 # 01 — Показывать изменения до записи seed
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P0
 
 Порядок и зависимости — [ROADMAP, № 3](../../../ROADMAP.md).
@@ -16,3 +16,42 @@ Priority: P0
 4. Сверить итог с предварительным просмотром при одинаковых входных данных. Не менять формат JSON и поведение админки.
 
 Перед реализацией прочитать [правила исполнителя](../../../.agents/AGENT-TASKS.md). В Answer указать результаты проверок и ссылку на PR.
+
+## Answer
+
+`--preview` показывает план без записи. Без флагов можно добавить новые записи или повторить
+импорт без изменений. Если требуется перезапись, весь импорт останавливается с кодом 1.
+`--confirm` заново сравнивает текущие данные и применяет план в одной транзакции.
+Локальный E2E и CI вызывают общий скрипт с этим флагом на одноразовых базах.
+
+На PostgreSQL через Testcontainers проверены совпадение плана и записи, отказ без частичного
+импорта, изменения только профиля и только порядка стека, добавление и удаление перевода,
+повтор без изменений, невалидный второй проект и сохранение старого проекта при смене ссылки.
+
+Из `backend/`, обе команды завершились с кодом 0.
+
+```text
+dotnet build MySite.slnx -m:1
+Сборка успешно завершена.
+    Предупреждений: 0
+    Ошибок: 0
+
+dotnet test MySite.slnx
+Сводка тестового запуска: Пройден!
+  итог: 215
+  сбой: 0
+  успешно: 215
+  пропущено: 0
+```
+
+Из `frontend/` прошли `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm test` (код 0).
+Playwright — `14 passed (8.6s)`.
+
+Ветка `feature/safe-content-seeding`, реализация `addec76` от `d4751dd`.
+Изменены контракты и сервис в Application/Content/Seeding, ContentSeedWriter, SeedCommand,
+SeedContentTests, SeedContentServiceTests, frontend/apps/web/e2e/run.mjs, ARCHITECTURE.md,
+backend/content/README.md, docs/product.md, docs/run-locally.md и этот тикет.
+Новых и удалённых файлов нет. JSON, схема и админка прежние. Раздел Seed content в WORKFLOW.md
+остаётся за планером, в нём нужно уточнить флаги и код 1 при отказе.
+
+[PR № 47 в develop](https://github.com/IKalentsov/MySite_dev/pull/47) открыт. Слияние за владельцем.
