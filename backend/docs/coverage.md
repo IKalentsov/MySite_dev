@@ -11,8 +11,9 @@ builds the solution once in Debug and runs architecture, unit and integration te
 with `--no-build`. Integration tests use PostgreSQL through Testcontainers.
 
 Coverlet on Microsoft.Testing.Platform measures unit and integration tests separately.
-The assembly list comes from the solution projects under `src/` (Application, Contracts,
-Domain, Infrastructure.Postgres and Web). Test assemblies, the architecture fixture and
+The script checks the filters in `tests/testconfig.json` against the solution projects
+under `src/` (Application, Contracts,
+Domain, Infrastructure.Postgres and Web). Test assemblies, the architecture fixture, generated source under `obj/` and
 generated EF files under `MySite.Infrastructure.Postgres/Migrations/` are outside the metric.
 Files with no hits still contribute their executable lines.
 

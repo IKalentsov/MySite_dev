@@ -11,15 +11,8 @@ $run = "$PWD/TestResults/coverage/$([guid]::NewGuid())"
 $solution = [xml](Get-Content MySite.slnx -Raw)
 $assemblies = $solution.Solution.Folder.Project.Path -like 'src/*' |
     ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) }
-$filters = foreach ($assembly in $assemblies) {
-    '--coverlet-include'
-    "[$assembly]*"
-}
-
 foreach ($suite in 'UnitTests', 'IntegrationTests') {
-    dotnet test "tests/MySite.$suite" --no-build -c Debug --results-directory "$run/$suite" `
-        --coverlet --coverlet-output-format cobertura @filters `
-        --coverlet-exclude-by-file '**/MySite.Infrastructure.Postgres/Migrations/*.cs'
+    dotnet test "tests/MySite.$suite" --no-build -c Debug --results-directory "$run/$suite" --coverlet
 }
 
 & "$PSScriptRoot/merge-coverage.ps1" -Run $run -Assemblies $assemblies
