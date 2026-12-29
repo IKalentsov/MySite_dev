@@ -1,7 +1,7 @@
 # 01 — Поднять frontend, backend и PostgreSQL одним Docker Compose
 
 Type: task
-Status: ready-for-agent
+Status: claimed
 Priority: P0
 
 Порядок и зависимости — [ROADMAP, № 4](../../../ROADMAP.md).

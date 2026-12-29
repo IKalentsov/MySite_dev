@@ -28,6 +28,10 @@ Backend versions are stated once, in `backend/Directory.Packages.props`. No `.cs
 
 ## Projects
 
+Root `compose.yaml` connects Next.js to `http://api:5054` server-side and the API to `postgres:5432`.
+The API image also runs a one-shot EF migrator after PostgreSQL readiness. Only a successful
+migration starts the API. Next.js waits for /health/ready. Content import remains explicit.
+
 ```
 backend/
 ├── MySite.slnx
@@ -36,7 +40,7 @@ backend/
 ├── .globalconfig                analyser severities
 ├── .gitignore                   build output and files holding real secrets
 ├── global.json                  test runner mode
-├── docker-compose.yml           PostgreSQL for local development
+├── Dockerfile                   API runtime and migration command
 ├── content/                     the content file the seed command reads, and its README
 ├── docs/                        openapi.json: the API contract, generated explicitly and committed
 ├── src/

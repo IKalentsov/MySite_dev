@@ -17,7 +17,11 @@ async function checksum(file) {
   return hash.digest("hex");
 }
 
-export async function backup(file, source = "mysite_postgres") {
+export async function backup(file, source) {
+  source ??= docker("Find local database", ["ps", "-q",
+    "--filter", "label=com.docker.compose.project=backend",
+    "--filter", "label=com.docker.compose.service=postgres"]);
+
   const actual = docker("Source inspection", ["inspect", "--type=container", "-f", "{{.Config.Image}}", source]);
   if (actual !== image) throw new Error(`Expected ${image}.`);
 
