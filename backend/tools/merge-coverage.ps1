@@ -9,7 +9,10 @@ $reports = foreach ($suite in 'UnitTests', 'IntegrationTests') {
     if ($files.Count -ne 1) { throw "Expected one Cobertura report for $suite." }
     $xml = [xml](Get-Content $files[0].FullName -Raw)
     $packages = $xml.coverage.packages.package
-    if (Compare-Object $Assemblies $packages.name) { throw "Unexpected assembly list in $suite." }
+    Write-Host "${suite} assemblies: $($packages.name -join ', ')"
+    if (!$packages -or (Compare-Object $Assemblies $packages.name)) {
+        throw "Expected $($Assemblies -join ', ') in $suite."
+    }
 
     $lines = [Collections.Generic.HashSet[string]]::new()
     $hits = 0
