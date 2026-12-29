@@ -1,7 +1,7 @@
 # 01 — Изолированный тестовый контур без доступа к локальной базе
 
 Type: task
-Status: ready-for-agent
+Status: claimed
 Priority: P0
 
 Порядок и зависимости — [ROADMAP, № 1](../../../ROADMAP.md).
