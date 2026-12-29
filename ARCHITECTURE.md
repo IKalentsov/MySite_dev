@@ -195,8 +195,13 @@ apps/web/src/app → _pages → widgets → features → entities → shared
   `src/index.ts` exposes `createApiClient`, `getHome`, `ApiError` and the response types. Both
   generated artefacts — the schema and `src/generated/openapi.d.ts` — are committed and never edited
   by hand; CI regenerates each and fails on a non-empty `git diff`. Only the `pages` layer may
-  import the package. ESLint enforces this boundary. Server code in `_pages/home/api` and
-  `_pages/admin/api` calls the client. The base URL is
+  import the package. ESLint enforces this boundary. The home loader and the admin loaders,
+  API wrapper and session module import `server-only`. Next.js rejects client imports of these
+  modules at build time. Type-only imports, form mapping and Server Action references remain
+  available to client code. To verify the guard, run
+  `pnpm --filter @mysite/web exec node --test e2e/server-only.test.mjs` from `frontend/`
+  before `pnpm build`. The test removes its temporary client route after the expected build failure.
+  The base URL is
   `API_BASE_URL`, `http://localhost:5054` by default.
 - One screen, one data boundary: `_pages/home/api/get-home-content.ts` calls `getHome` from the
   client and returns `{ profile, projects }`. The API pages projects by cursor; the data function
@@ -383,9 +388,7 @@ Live findings about the system. A resolved finding leaves the list rather than b
 Product scope and directions are in [`docs/product.md`](docs/product.md); the reasons behind
 accepted decisions are in [`docs/adr/`](docs/adr/).
 
-- **Server-only is a convention, not a compiler guard.** `_pages/home/api/get-home-content.ts` is an
-  ordinary module and no `server-only` package marks it. ESLint keeps `@mysite/api-client` inside
-  the `pages` layer, but it does not make a client import of the data function fail the build.
+No open findings.
 
 ## What is deliberately absent
 
