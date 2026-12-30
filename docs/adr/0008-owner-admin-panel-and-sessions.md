@@ -43,8 +43,8 @@ was written with.
   input 400 with field-keyed errors. A new project is always a draft.
 - **Content rules live once in Application** (`ContentRules`) and both the seed validator and the
   admin write validator use them: required non-empty text, headline/title 200, summary 500,
-  an absolute HTTP or HTTPS link without a product length limit, stack item 100 and non-empty, only `ru`/`en`, Russian
-  required, English optional as a whole. Absent English is an absent translation row, never an
+  an absolute HTTP or HTTPS link without a product length limit, stack item 100 and non-empty,
+  only `ru`/`en`, Russian required, English optional as a whole. Absent English is an absent translation row, never an
   empty string; the public read keeps the ADR-0005 fallback to Russian.
 - **The link is unique among stored projects** (database unique index). The project is managed by
   its stable identifier, so changing its link edits the same row; a duplicate is a 409, not a silent
@@ -71,8 +71,9 @@ was written with.
 The public API and public pages keep their shape and stay anonymous. The schema gains
 `owner_accounts`, `admin_sessions` and the unique index on `projects.link` through one generated
 migration. The later `UnlimitedProjectLinks` migration moves uniqueness to the SHA-256 digest
-of the full stored link so that long URLs fit the index. The backend composition adds the admin controllers, the session middleware, the login
-rate limiter and the password command; the frontend gains the Russian-only `/admin` area with
+of the full stored link so that long URLs fit the index. The backend composition adds the admin
+controllers, the session middleware, the login rate limiter and the password command.
+The frontend gains the Russian-only `/admin` area with
 server actions. A lost password is replaced by rerunning the command on the machine, not by email.
 There is one owner, no collaboration, no audit trail and no version history — deliberate limits of
 this first slice.
