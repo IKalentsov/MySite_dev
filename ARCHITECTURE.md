@@ -373,7 +373,18 @@ receive the pagination fixture. Sequential admin checks use a temporary owner an
 profile edits leave the public suite unchanged. The local opt-out starts only public Next.js.
 See [the E2E prerequisites](WORKFLOW.md#end-to-end-tests). The asynchronous Server Component itself is tested by no runner, which is why its
 data path is an end-to-end test. The frontend gates are the generated-client diff, lint, typecheck,
-build, `test` and `test:e2e`.
+build, `test:coverage` and `test:e2e`.
+
+Run `pnpm test:coverage` from `frontend/` to run the same Vitest suite with V8 as CI.
+Open `apps/web/coverage/index.html` for line details or read `coverage-summary.json` beside it.
+The Frontend workflow publishes both in the `frontend-coverage` artifact and shows covered
+and executable lines in the job summary. The 70% target is informational during baseline
+measurement. Missing, empty or incomplete reports fail the check.
+
+The denominator includes unimported TypeScript and TSX in `apps/web/src` and `packages/*/src`.
+Source roots keep build outputs, tooling and Playwright outside the measurement. Test files,
+setup, mocks, fixtures, config files and declarations (including generated OpenAPI types)
+are excluded. Type-only modules and pure re-exports contribute zero executable lines.
 
 ## Known deviations from the harness rules
 
