@@ -1,7 +1,7 @@
 # 01 — Включить порог 70% для backend
 
 Type: task
-Status: ready-for-agent
+Status: claimed
 Blocked by: 03
 Priority: P1
 
