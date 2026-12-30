@@ -16,6 +16,7 @@ export default defineConfig({
     globals: true,
     coverage: {
       provider: "v8",
+      thresholds: { lines: 70 },
       allowExternal: true,
       include: ["src/**/*.{ts,tsx}", "../../packages/*/src/**/*.{ts,tsx}"],
       exclude: [

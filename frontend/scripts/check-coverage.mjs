@@ -1,5 +1,19 @@
+import { spawnSync } from "node:child_process";
 import { appendFileSync, globSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import config from "../apps/web/vitest.config.mts";
+
+// Vitest exits nonzero below the threshold. Still publish the report and preserve failures.
+if (process.argv.includes("--run")) {
+  const result = spawnSync("pnpm --filter @mysite/web test --coverage", {
+    shell: true,
+    stdio: "inherit",
+  });
+  if (result.error) throw result.error;
+  process.exitCode = result.status ?? 1;
+}
+
+const threshold = config.test.coverage.thresholds.lines;
 
 const directory = "apps/web/coverage";
 const { total, ...files } = JSON.parse(readFileSync(join(directory, "coverage-summary.json"), "utf8"));
@@ -47,6 +61,9 @@ if (
   throw new Error("Empty or inconsistent frontend coverage report");
 }
 
-const summary = `Vitest line coverage: ${covered}/${lines} (${total.lines.pct}%). Target: 70% (informational).`;
+const passed = covered * 100 >= lines * threshold;
+if (!passed) process.exitCode = 1;
+const percent = (Math.floor((covered * 10000) / lines) / 100).toFixed(2);
+const summary = `Vitest line coverage: ${covered}/${lines} (${percent}%). Minimum: ${threshold}%. ${passed ? "PASS" : "FAIL"}.`;
 console.log(summary);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");

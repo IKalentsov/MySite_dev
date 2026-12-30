@@ -1,7 +1,7 @@
 # 02 — Включить порог 70% для frontend
 
 Type: task
-Status: ready-for-agent
+Status: resolved
 Blocked by: 04
 Priority: P1
 
@@ -54,3 +54,48 @@ Priority: P1
 - Значительная часть приложения — серверные компоненты и маршруты Next.js, для которых Vitest не является полноценным рантаймом. Это не повод исключать весь слой: тонкие обёртки могут получать полезные тесты, а сложное поведение остаётся зоной Playwright. Честный aggregate покажет это, и порог достигается работой над реальными пробелами, а не манипуляцией знаменателем.
 - Уже установленная версия Vitest имеет провайдер V8; внешний пакет `@vitest/coverage-v8` версии, соответствующей текущему Vitest, нужно явно закрепить в каталоге как dev-зависимость. Версия не берётся плавающей.
 - 70% — минимальная планка. Не жертвовать качеством утверждений и скоростью набора ради максимизации процента. Пересечение с задачей ускорения — только CI-конфигурация: сначала должен существовать измеримый гейт, затем его стоимость можно оптимизировать.
+
+## Answer
+
+Покрытие строк Vitest V8 выросло с **235/574 (40,94%) до 411/574 (71,60%)**. Добавлены 17 тестов серверных действий через MSW. Они проверяют вход, безопасный возврат и cookie, ошибки входа и выхода, истечение сессии, создание черновика, публикацию и удаление проекта, привязку ошибок к полям, конфликт ссылки и повторное сохранение профиля после сетевого сбоя.
+
+В расчёте те же 59 файлов .ts и .tsx из apps/web/src и packages/*/src, включая не загруженные тестами маршруты. Типы и чистые реэкспорты дают ноль исполняемых строк. Исключения прежние:
+
+- `*.d.ts`, включая OpenAPI, содержат объявления типов.
+- Суффиксы test, spec, setup и каталоги `__tests__`, `testing`, `__mocks__`, `fixtures`, `mocks` относятся к тестам и их данным.
+- Суффикс config, сборка и инструменты за пределами src не относятся к коду приложения. Playwright проходит отдельно.
+
+Из frontend/ команда `pnpm test:coverage` до изменения дала код 0, после включения порога на прежних тестах код 1 и после добавления тестов код 0:
+
+```text
+Vitest line coverage: 235/574 (40.94%). Target: 70% (informational).
+Vitest line coverage: 235/574 (40.94%). Minimum: 70%. FAIL.
+Vitest line coverage: 411/574 (71.60%). Minimum: 70%. PASS.
+```
+
+На временных отчётах `node scripts/check-coverage.mjs` вернул код 1 при отсутствии JSON, пустом JSON и обоих значениях ниже порога. Ровно 70% дали код 0:
+
+```text
+Vitest line coverage: 6999/10000 (69.99%). Minimum: 70%. FAIL.
+Vitest line coverage: 7000/10000 (70.00%). Minimum: 70%. PASS.
+Vitest line coverage: 69999/100000 (69.99%). Minimum: 70%. FAIL.
+```
+
+`pnpm lint && pnpm typecheck && pnpm build && pnpm test` завершились с кодом 0. Vitest `Test Files  13 passed (13)`, `Tests  65 passed (65)`. Конфигурация E2E `pass 1`, Playwright `14 passed (8.5s)` с изолированной PostgreSQL.
+
+Из backend/ `dotnet build MySite.slnx -m:1` и `dotnet test MySite.slnx` завершились с кодом 0:
+
+```text
+    Предупреждений: 0
+    Ошибок: 0
+  итог: 215
+  сбой: 0
+  успешно: 215
+  пропущено: 0
+```
+
+Ветка `feature/frontend-coverage-gate`, коммиты `36b9c68` и `bbcc6fa`, [PR № 56](https://github.com/IKalentsov/MySite_dev/pull/56). Создан `frontend/apps/web/src/__tests__/admin-actions.test.ts`. Обновлены этот тикет, `.github/workflows/frontend.yml`, `ARCHITECTURE.md`, `frontend/apps/web/vitest.config.mts`, `frontend/package.json` и `frontend/scripts/check-coverage.mjs`. Удалений нет.
+
+В GitHub Actions [исходный прогон](https://github.com/IKalentsov/MySite_dev/actions/runs/52646428390) упал на проверке покрытия с кодом 1 и сохранил [отчёт 235/574](https://github.com/IKalentsov/MySite_dev/actions/runs/52646428390/artifacts/18197511845). После добавления тестов прошли [Frontend с E2E](https://github.com/IKalentsov/MySite_dev/actions/runs/52646684934) и [Compose smoke](https://github.com/IKalentsov/MySite_dev/actions/runs/52646685119). В [итоговом отчёте](https://github.com/IKalentsov/MySite_dev/actions/runs/52646684934/artifacts/18197886263) проверены index.html и coverage-summary.json, те же 59 файлов и 411/574.
+
+Рабочий код, зависимости и Playwright не менялись. В WORKFLOW.md и facts.md осталась версия pnpm 12.9.1, в package.json и CI закреплена 12.31.0. Обновление этих документов остаётся планеру. Владельцу остаются ревью и слияние PR.

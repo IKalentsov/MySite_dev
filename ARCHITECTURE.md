@@ -378,8 +378,10 @@ build, `test:coverage` and `test:e2e`.
 Run `pnpm test:coverage` from `frontend/` to run the same Vitest suite with V8 as CI.
 Open `apps/web/coverage/index.html` for line details or read `coverage-summary.json` beside it.
 The Frontend workflow publishes both in the `frontend-coverage` artifact and shows covered
-and executable lines in the job summary. The 70% target is informational during baseline
-measurement. Missing, empty or incomplete reports fail the check.
+and executable lines, the percentage, threshold and verdict in the job summary. At least
+70% of all executable lines must be covered, comparing counts before rounding. A shortfall
+fails the check and keeps the artifact available. Missing, empty or incomplete reports also
+fail the check. Playwright runs separately and contributes no lines.
 
 The denominator includes unimported TypeScript and TSX in `apps/web/src` and `packages/*/src`.
 Source roots keep build outputs, tooling and Playwright outside the measurement. Test files,
