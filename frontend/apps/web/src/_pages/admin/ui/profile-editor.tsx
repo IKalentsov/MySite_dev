@@ -11,6 +11,7 @@ import { Button } from "@mysite/ui";
 import { profileFormSchema, type AdminProfileValues } from "../model/schemas";
 import type { ActionResult, FieldErrors } from "../model/types";
 import { FieldError, inputClassName, labelClassName } from "./field-error";
+import { CancelEditing } from "./unsaved-changes";
 
 function toProfileValues(profile: AdminProfileResponse): AdminProfileValues {
   const ru = profile.translations.ru;
@@ -43,7 +44,7 @@ export function ProfileEditor({
     clearErrors,
     reset,
     control,
-    formState: { errors, isSubmitting },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<AdminProfileValues>({
     resolver: zodResolver(profileFormSchema),
     defaultValues: initialProfile,
@@ -165,7 +166,7 @@ export function ProfileEditor({
                 disabled={isSubmitting}
                 onClick={() => {
                   clearErrors("en");
-                  setValue("en", { headline: "", about: "" });
+                  setValue("en", { headline: "", about: "" }, { shouldDirty: true });
                   setSaved(false);
                 }}
               >
@@ -212,7 +213,7 @@ export function ProfileEditor({
                 disabled={isSubmitting}
                 onClick={() => {
                   clearErrors("en");
-                  setValue("en", null);
+                  setValue("en", null, { shouldDirty: true });
                   setSaved(false);
                 }}
               >
@@ -223,10 +224,11 @@ export function ProfileEditor({
         )}
       </section>
 
-      <div>
+      <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
           {isSubmitting ? "Сохранение…" : "Сохранить профиль"}
         </Button>
+        <CancelEditing isDirty={isDirty} disabled={isSubmitting} />
       </div>
     </form>
   );

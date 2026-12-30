@@ -81,7 +81,7 @@ test.describe("administration panel", () => {
   test("a new draft stays hidden, publishing shows both languages, removing English falls back, unpublishing hides, deletion removes it", async ({
     page,
   }) => {
-    const createdLink = `https://example.com/e2e-admin-project-${randomUUID()}`;
+    const createdLink = `https://example.com/e2e-admin-project-${"a".repeat(8192)}-${randomUUID()}`;
     const projectTitleRu = "E2E админский проект";
     const projectTitleEn = "E2E admin project";
     const sessionToken = await signInWithSession(page);
@@ -110,6 +110,7 @@ test.describe("administration panel", () => {
       await expect(page).toHaveURL(/\/admin\/projects\/[0-9a-f-]+\?created=1$/);
       await expect(page.getByRole("status")).toContainText("Проект создан как черновик");
       const editorUrl = page.url();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
       await page.goto("/ru");
       await expect(page.getByRole("heading", { level: 3, name: projectTitleRu })).toHaveCount(0);
@@ -121,6 +122,10 @@ test.describe("administration panel", () => {
 
       await page.goto("/ru");
       await expect(page.getByRole("heading", { level: 3, name: projectTitleRu })).toBeVisible();
+      await expect(page.getByRole("link", { name: `Открыть проект: ${projectTitleRu}` })).toHaveAttribute(
+        "href",
+        createdLink,
+      );
       await page.goto("/en");
       await expect(page.getByRole("heading", { level: 3, name: projectTitleEn })).toBeVisible();
 
@@ -202,6 +207,59 @@ test.describe("administration panel", () => {
     await expect(
       page.getByText("Заглушка: .NET-разработчик, восемь лет в промышленной разработке"),
     ).toBeVisible();
+  });
+
+  test("unsaved edits guard admin navigation, sign-out, reload and cancellation", async ({ page }) => {
+    await signInWithSession(page);
+    await page.goto("/admin/profile");
+    const headline = page.getByLabel("Заголовок на русском");
+    const projects = page.getByRole("link", { name: "Проекты", exact: true });
+    const prompts: string[] = [];
+    let leave = false;
+    page.on("dialog", async (dialog) => {
+      prompts.push(dialog.type());
+      if (leave) await dialog.accept();
+      else await dialog.dismiss();
+    });
+
+    await headline.press("End");
+    await headline.press("x");
+    const draft = await headline.inputValue();
+      await page.getByRole("combobox", { name: "Тема" }).selectOption("dark");
+      await expect(headline).toHaveValue(draft);
+      expect(prompts).toEqual([]);
+    await projects.click();
+    await page.getByRole("button", { name: "Выйти" }).click();
+    await expect(headline).toHaveValue(draft);
+    expect(prompts).toEqual(["confirm", "confirm"]);
+
+    leave = true;
+    await page.reload();
+    await expect(headline).not.toHaveValue(draft);
+    expect(prompts).toEqual(["confirm", "confirm", "beforeunload"]);
+    prompts.length = 0;
+    await projects.click();
+    await page.getByRole("link", { name: "Новый проект" }).click();
+    const title = page.getByLabel("Название на русском");
+    await title.fill("Черновик");
+    await title.fill("");
+    await page.reload();
+    expect(prompts).toEqual([]);
+    await title.fill("Снова черновик");
+    await page.getByRole("link", { name: "Профиль" }).click();
+    await expect(headline).toBeVisible();
+    expect(prompts).toEqual(["confirm"]);
+    prompts.length = 0;
+
+    leave = false;
+    await headline.fill("Новый заголовок");
+    const cancel = page.getByRole("button", { name: "Отменить редактирование" });
+    await cancel.click();
+    await expect(headline).toHaveValue("Новый заголовок");
+    leave = true;
+    await cancel.click();
+    await expect(page).toHaveURL(/\/admin$/);
+    expect(prompts).toEqual(["confirm", "confirm"]);
   });
 
   test("signing out revokes the session on the server and another visit asks for the password again", async ({

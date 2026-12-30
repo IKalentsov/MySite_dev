@@ -43,6 +43,50 @@ function values(overrides: Partial<AdminProjectValues> = {}): AdminProjectValues
 }
 
 describe("ProjectEditor", () => {
+  it("guards changes to stack order and translations until restored", async () => {
+    const user = userEvent.setup();
+    render(<ProjectEditor mode="edit" initialValues={values()} saveAction={vi.fn()} />);
+    const canUnload = () => window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
+    expect(canUnload()).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Поднять технологию 2" }));
+    expect(canUnload()).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Опустить технологию 1" }));
+    expect(canUnload()).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Добавить английский перевод" }));
+    expect(canUnload()).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Убрать английский перевод" }));
+    expect(canUnload()).toBe(true);
+  });
+
+  it.each([
+    ["", "Укажите ссылку на проект."],
+    ["ftp://example.com", "Ссылка должна быть абсолютным адресом http:// или https://."],
+  ])("explains the invalid link '%s' beside the field", async (link, message) => {
+    const user = userEvent.setup();
+    const action = vi.fn();
+    render(<ProjectEditor mode="edit" initialValues={values({ link })} saveAction={action} />);
+    await user.click(screen.getByRole("button", { name: "Сохранить изменения" }));
+
+    expect(screen.getByLabelText("Ссылка")).toHaveAccessibleDescription(message);
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it.each([501, 8192])("submits a %i-character HTTP link intact", async (length) => {
+    const user = userEvent.setup();
+    const link = "https://example.com/".padEnd(length, "a");
+    const action = vi.fn(
+      (): Promise<ActionResult<AdminProjectResponse>> =>
+        Promise.resolve({ ok: true, value: projectResponse({ link }) }),
+    );
+
+    render(<ProjectEditor mode="edit" initialValues={values({ link })} saveAction={action} />);
+    await user.click(screen.getByRole("button", { name: "Сохранить изменения" }));
+
+    expect(action).toHaveBeenCalledWith(expect.objectContaining({ link }));
+    expect(screen.queryByText(/500 символов/)).not.toBeInTheDocument();
+  });
+
   it("keeps a new project a draft: no publish checkbox, an explicit note and a create action", () => {
     const action = vi.fn(
       (values: AdminProjectValues): Promise<ActionResult<AdminProjectResponse>> => {

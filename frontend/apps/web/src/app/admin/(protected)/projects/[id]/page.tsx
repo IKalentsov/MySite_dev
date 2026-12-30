@@ -36,7 +36,7 @@ export default async function AdminProjectPage({
   return (
     <div>
       <h1 className="text-2xl font-semibold tracking-tight break-words">{title}</h1>
-      <p className="mt-2 text-sm text-muted-foreground">
+      <p className="mt-2 text-sm wrap-anywhere text-muted-foreground">
         Статус: {project.isPublished ? "опубликован" : "черновик"}. Ссылка проекта: {project.link}
       </p>
       {query.created === "1" ? (
