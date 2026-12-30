@@ -365,16 +365,17 @@ public sealed class SeedContentServiceTests
     [InlineData("headline", 200)]
     [InlineData("title", 200)]
     [InlineData("summary", 500)]
-    [InlineData("link", 500)]
+    [InlineData("link", 501)]
+    [InlineData("link", 8192)]
     [InlineData("stack", 100)]
-    public async Task AcceptsValueAtTheDeclaredLimit(string field, int limit)
+    public async Task AcceptsValidContentLengths(string field, int length)
     {
         var writer = Substitute.For<IContentSeedWriter>();
         writer.SeedAsync(Arg.Any<ContentSeedPlan>(), Arg.Any<CancellationToken>())
             .Returns(new ContentSeedOutcome(true, false, 1, 0, 0, Array.Empty<string>()));
         var service = new SeedContentService(writer);
 
-        var result = await service.SeedAsync(ValueOfLength(field, limit), SeedMode.CreateOnly, TestContext.Current.CancellationToken);
+        var result = await service.SeedAsync(ValueOfLength(field, length), SeedMode.CreateOnly, TestContext.Current.CancellationToken);
 
         Assert.Equal(SeedContentStatus.Seeded, result.Status);
         Assert.Empty(result.Errors);
@@ -385,7 +386,6 @@ public sealed class SeedContentServiceTests
     [InlineData("headline", 200)]
     [InlineData("title", 200)]
     [InlineData("summary", 500)]
-    [InlineData("link", 500)]
     [InlineData("stack", 100)]
     public async Task RejectsValueOneCharacterOverTheDeclaredLimit(string field, int limit)
     {
@@ -397,6 +397,8 @@ public sealed class SeedContentServiceTests
     }
 
     [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
     [InlineData("ftp://example.com/one")]
     [InlineData("javascript:alert(1)")]
     [InlineData("mailto:owner@example.com")]
@@ -408,7 +410,8 @@ public sealed class SeedContentServiceTests
         var (result, writer) = await RunAsync(json);
 
         Assert.Equal(SeedContentStatus.Invalid, result.Status);
-        Assert.Contains(result.Errors, e => e.Contains("http or https", StringComparison.OrdinalIgnoreCase));
+        var message = string.IsNullOrWhiteSpace(link) ? "empty link" : "http or https";
+        Assert.Contains(result.Errors, e => e.Contains(message, StringComparison.OrdinalIgnoreCase));
         await AssertNotWrittenAsync(writer);
     }
 

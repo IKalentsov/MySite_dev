@@ -1,7 +1,7 @@
 # 01 — Снять предел длины ссылки портфолио-проекта, сохранив уникальность
 
 Type: task
-Status: ready-for-agent
+Status: claimed
 Priority: P2
 
 Порядок и зависимости — [ROADMAP, № 13](../../../ROADMAP.md).

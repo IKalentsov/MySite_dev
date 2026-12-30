@@ -3,6 +3,7 @@ using MySite.Application.Admin;
 using MySite.Contracts.Admin;
 using MySite.Domain.Content;
 using MySite.Infrastructure.Postgres.Persistence;
+using MySite.Infrastructure.Postgres.Persistence.Configurations;
 using Npgsql;
 
 namespace MySite.Infrastructure.Postgres.Persistence.Repositories;
@@ -16,7 +17,6 @@ namespace MySite.Infrastructure.Postgres.Persistence.Repositories;
 /// </summary>
 internal sealed class AdminContentRepository : IAdminContentStore
 {
-    private const string ProjectLinkIndex = "ix_projects_link";
     private const string ProfileLockSql = "SELECT pg_advisory_xact_lock(742560914)";
 
     private readonly MySiteDbContext _context;
@@ -257,7 +257,7 @@ internal sealed class AdminContentRepository : IAdminContentStore
         exception.InnerException is PostgresException
         {
             SqlState: PostgresErrorCodes.UniqueViolation,
-            ConstraintName: ProjectLinkIndex
+            ConstraintName: ProjectConfiguration.LinkIndex
         };
 
 }

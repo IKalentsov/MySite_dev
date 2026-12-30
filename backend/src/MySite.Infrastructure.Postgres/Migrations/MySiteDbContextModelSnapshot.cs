@@ -16,7 +16,7 @@ partial class MySiteDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215215422_AdminSessionUpdatedAtAndProfileSingleton";
+    public override string LastMigrationId => "20261230114513_UnlimitedProjectLinks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -113,9 +113,15 @@ partial class MySiteDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Link")
                     .IsRequired()
-                    .HasMaxLength(500)
-                    .HasColumnType("character varying(500)")
+                    .HasColumnType("text")
                     .HasColumnName("link");
+
+                b.Property<byte[]>("LinkDigest")
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("bytea")
+                    .HasColumnName("link_digest")
+                    .HasComputedColumnSql("sha256(replace(link, E'\\\\', E'\\\\\\\\')::bytea)", true);
 
                 b.Property<int>("SortOrder")
                     .HasColumnType("integer")
@@ -132,9 +138,9 @@ partial class MySiteDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_projects");
 
-                b.HasIndex("Link")
+                b.HasIndex("LinkDigest")
                     .IsUnique()
-                    .HasDatabaseName("ix_projects_link");
+                    .HasDatabaseName("ix_projects_link_digest");
 
                 b.HasIndex("Year", "SortOrder", "Id")
                     .IsDescending(true, false, false)

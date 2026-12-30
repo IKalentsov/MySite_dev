@@ -1,7 +1,7 @@
 # 01 — Предупреждать о потере правок в админке
 
 Type: task
-Status: ready-for-agent
+Status: claimed
 Priority: P2
 
 Порядок и зависимости — [ROADMAP, № 15](../../../ROADMAP.md).

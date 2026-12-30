@@ -1,7 +1,7 @@
 # 01 — Выбор системной, светлой и тёмной темы
 
 Type: task
-Status: ready-for-agent
+Status: claimed
 Priority: P2
 
 Порядок и зависимости — [ROADMAP, № 12](../../../ROADMAP.md).
