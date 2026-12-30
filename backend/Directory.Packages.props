@@ -36,6 +36,7 @@
 
   <ItemGroup Label="Tests">
     <!-- xunit v3 runs through Microsoft.Testing.Platform: Microsoft.NET.Test.Sdk is not needed -->
+    <PackageVersion Include="coverlet.MTP" Version="10.1.1" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />

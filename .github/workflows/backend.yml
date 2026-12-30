@@ -49,14 +49,16 @@ jobs:
         with:
           dotnet-version: 11.0.101
 
-      - name: Restore
-        run: dotnet restore MySite.slnx
+      - name: Build, test and measure line coverage
+        shell: pwsh
+        run: ./tools/coverage.ps1
 
-      - name: Build
-        run: dotnet build MySite.slnx --no-restore -c Debug
-
-      - name: Test
-        run: dotnet test MySite.slnx -c Debug
+      - name: Publish backend coverage
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: backend-coverage
+          path: backend/TestResults/coverage/*/report/
+          if-no-files-found: error
 
       # The schema is committed and the frontend is generated from it, so a
       # contract change that skipped the regeneration fails here.
