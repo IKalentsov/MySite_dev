@@ -66,17 +66,27 @@ jobs:
           pnpm --filter @mysite/api-client generate
           git -C .. diff --exit-code -- frontend/packages/api-client
 
-      - name: Lint
-        run: pnpm lint
+      # Only the frontend lane writes .next. Wait for each PID separately so
+      # a failed installation or build cannot be hidden by another command.
+      - name: Lint, typecheck and build alongside API and Chromium setup
+        shell: bash
+        run: |
+          (
+            cd ../backend
+            dotnet restore MySite.slnx
+            dotnet build MySite.slnx --no-restore -m:1
+            dotnet tool install --global dotnet-ef --version 11.0.1 || dotnet tool update --global dotnet-ef --version 11.0.1
+          ) &
+          api=$!
+          pnpm --filter @mysite/web exec playwright install --with-deps chromium &
+          browser=$!
 
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Build
-        run: pnpm build
-
-      - name: Install Playwright browsers
-        run: pnpm --filter @mysite/web exec playwright install --with-deps chromium
+          pnpm lint
+          pnpm typecheck
+          pnpm build
+          wait "$api"
+          wait "$browser"
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
 
       - name: Test and enforce line coverage
         id: coverage
@@ -89,14 +99,6 @@ jobs:
           name: frontend-coverage
           path: frontend/apps/web/coverage/
           if-no-files-found: error
-
-      - name: Build the API and install EF tools
-        working-directory: backend
-        run: |
-          dotnet restore MySite.slnx
-          dotnet build MySite.slnx --no-restore -m:1
-          dotnet tool install --global dotnet-ef --version 11.0.1 || dotnet tool update --global dotnet-ef --version 11.0.1
-          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
 
       - name: E2E
         run: pnpm --filter @mysite/web test:e2e
