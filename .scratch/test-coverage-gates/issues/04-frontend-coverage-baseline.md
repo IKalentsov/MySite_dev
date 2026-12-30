@@ -1,7 +1,7 @@
 # 04 — Измерить покрытие frontend
 
 Type: task
-Status: ready-for-agent
+Status: resolved
 Priority: P1
 
 Порядок и зависимости — [ROADMAP, № 8](../../../ROADMAP.md).
@@ -21,3 +21,38 @@ Priority: P1
 - В Answer записать исходный коммит, команды, фильтры, ссылки на отчёты и список непокрытых сценариев по риску для следующего этапа.
 
 Перед реализацией прочитать [правила исполнителя](../../../.agents/AGENT-TASKS.md).
+
+## Answer
+
+Измерил покрытие frontend от `e5fdf4d2c63baa859d2aaf68797bd9f29e8f4007`. Штатный `@vitest/coverage-v8` 5.1.2 (MIT) совпадает с версией Vitest. Локально и в Frontend CI из `frontend/` запускается `pnpm test:coverage`. Playwright проходит отдельно.
+
+**235 из 574 строк (40,94%).** До 70% при том же знаменателе нужно покрыть ещё 167 строк (402 из 574). Порог вводится в № 10. Локальные [HTML](../../../frontend/apps/web/coverage/index.html) и [JSON](../../../frontend/apps/web/coverage/coverage-summary.json) создаются командой и не хранятся в git.
+
+Проверил 59 файлов в `apps/web/src` и `packages/*/src` по исходникам, JSON и HTML. Учитываются .ts и .tsx, включая модули без тестовых импортов. За пределами этих каталогов остаются E2E, сборка и инструменты. Исключены .d.ts (включая OpenAPI), суффиксы test/spec/config/setup и каталоги `__tests__`, `testing`, `__mocks__`, `fixtures`, `mocks`. В 12 файлах с типами, реэкспортами или пустым экспортом V8 насчитал 0 строк.
+
+| Область | Файлов с исполняемыми строками / всего | Строк покрыто / всего |
+| --- | ---: | ---: |
+| apps/web | 42 / 52 | 221 / 560 |
+| api-client | 3 / 3 | 10 / 10 |
+| ui | 2 / 3 | 4 / 4 |
+| shared (пустой экспорт) | 0 / 1 | 0 / 0 |
+| eslint-config (инструментарий .mjs), tsconfig (JSON) | 0 / 0 | 0 / 0 |
+
+В [Frontend CI на Ubuntu](https://github.com/IKalentsov/MySite_dev/actions/runs/52642961470) проверил [артефакт frontend-coverage](https://github.com/IKalentsov/MySite_dev/actions/runs/52642961470/artifacts/18195692139). В архиве есть index.html, в coverage-summary.json те же 59 файлов и 235/574 (40,94%).
+
+Проверки
+
+- `pnpm test:coverage` → `Vitest line coverage: 235/574 (40.94%). Target: 70% (informational).`, код 0. Временно добавленная без импортов функция в `packages/shared/src/coverage-probe.ts` дала `{ total: 1, covered: 0, skipped: 0, pct: 0 }` и 235/575. После удаления снова 235/574.
+- `node scripts/check-coverage.mjs` → код 1 отдельно при отсутствии JSON, пустом JSON, пропуске admin-api.ts, отсутствии index.html и потере страницы ui/src/index.ts.html. После восстановления код 0.
+- `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm test` → код 0. Vitest `Test Files  12 passed (12)`, `Tests  48 passed (48)`. Конфигурация E2E `pass 1`, Playwright `14 passed (9.6s)`.
+- Из backend/ `dotnet build MySite.slnx -m:1` → `Предупреждений: 0`, `Ошибок: 0`. `dotnet test MySite.slnx` → `итог: 215`, `сбой: 0`, `успешно: 215`, `пропущено: 0`. Оба кода 0.
+
+Ветка `feature/frontend-coverage-baseline`, реализация `cf8bbd5`, [PR № 54](https://github.com/IKalentsov/MySite_dev/pull/54). Создан `frontend/scripts/check-coverage.mjs`. Обновлены этот тикет, ARCHITECTURE.md, .github/workflows/frontend.yml и в frontend/ файлы package.json, apps/web/package.json, apps/web/vitest.config.mts, eslint.config.mjs, pnpm-workspace.yaml и pnpm-lock.yaml. Удалений нет.
+
+Приоритеты для № 10
+
+1. Сессии и запись данных. В admin-api.ts (0/103) и actions.ts (0/66) проверить вход с ответами 401/429, истечение сессии, ошибки 400/409 при сохранении, создание, удаление и выход. В session.ts и paths.ts проверить cookie и безопасный возврат после входа.
+2. Обработка ошибок форм. В validation.ts (0/32) проверить сопоставление ошибок перевода и полей, затем ошибки сохранения и повторную отправку в редакторах.
+3. Маршруты и загрузчики. Проверить отсутствующий проект, ошибки загрузки профиля, переход на экран входа и выбор локали.
+
+В WORKFLOW.md и facts.md встречается pnpm 12.9.1. Фактически package.json и CI закрепляют 12.31.0, локальный прогон выполнен на 12.31.0. Обновление этих документов остаётся планеру.

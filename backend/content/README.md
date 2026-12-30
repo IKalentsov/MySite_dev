@@ -7,26 +7,34 @@ page. It is versioned next to the code and written to the database by the seed c
 and writes PostgreSQL directly ([ADR-0008](../../docs/adr/0008-owner-admin-panel-and-sessions.md)).
 This file and the seed command remain for initial fill of an empty database, test fixtures and an
 explicit reset from the file. The seed command does not synchronize edits made in the admin panel
-back into this file, and rerunning it can overwrite the profile and projects with the same link
+back into this file, and rerunning it with `--confirm` can overwrite the profile and projects with the same link
 that the owner changed in the panel (and restore translations removed there). The file is not a
 backup or a mirror of the database.**
 
 ## Writing the file into the database
 
-From `backend/`:
+From the repository root for native development:
 
 ```powershell
-docker compose up -d
+docker compose up -d --wait postgres
+Set-Location backend
 dotnet ef database update -p src/MySite.Infrastructure.Postgres -s src/MySite.Web
+dotnet run --project src/MySite.Web -- seed --file ../../content/site-content.json --preview
 dotnet run --project src/MySite.Web -- seed --file ../../content/site-content.json
 ```
+
+The preview shows the plan without writing. The second command adds missing records only if
+no existing record needs an update. Otherwise the entire import stops. Review the changes
+and append `--confirm` to the second command to apply them without a prompt. This recomputes
+the plan against current data and can overwrite admin edits. Local and CI E2E runs use
+`--confirm` on disposable databases.
 
 The path is resolved against the process's current directory. `dotnet run` starts the application
 with `src/MySite.Web` as its working directory, so from `backend/` the file is
 `../../content/site-content.json`; an absolute path works too. It is not resolved against the Web
 project's content root. The command is not an endpoint and not a migration: it needs the same DI
 composition as the application, and it runs before the web host starts serving. It prints what it
-did and exits with `0` (seeded), `1` (invalid input — the reasons go to stderr) or `2` (database
+did and exits with `0` (previewed or seeded), `1` (invalid input or missing confirmation) or `2` (database
 failure).
 
 ## Shape
@@ -84,7 +92,7 @@ deliberate "this project is untranslated" state, and the seed report lists it as
 Two texts for one locale cannot be expressed: the translations are a JSON object keyed by locale, so
 a duplicated key is a parse error rather than a silent overwrite.
 
-## A rerun converges
+## A confirmed rerun converges
 
 The command is idempotent, inside one transaction:
 

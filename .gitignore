@@ -11,6 +11,11 @@
 .vs
 appsettings.Development.json
 
+# Local PostgreSQL backups
+/backups/
+*.dump
+*.dump.sha256
+
 
 # Build results
 [Dd]ebug/
@@ -57,3 +62,5 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+.env

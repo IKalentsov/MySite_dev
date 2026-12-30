@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { redirect } from "next/navigation";
 
 import {
   adminLoginUrl,
@@ -6,11 +6,12 @@ import {
   safeAdminNextPath,
 } from "@/_pages/admin";
 
-export async function GET(request: Request): Promise<NextResponse> {
+export async function GET(request: Request): Promise<never> {
   await clearAdminSessionCookie();
 
   const url = new URL(request.url);
   const next = safeAdminNextPath(url.searchParams.get("next"));
 
-  return NextResponse.redirect(new URL(adminLoginUrl(next, "expired"), url));
+  // Keep the browser origin when the container listens on a different host or port.
+  redirect(adminLoginUrl(next, "expired"));
 }

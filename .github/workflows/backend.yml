@@ -4,13 +4,14 @@
 # The integration tests start their own PostgreSQL container through Testcontainers, so the
 # runner needs a working Docker daemon; GitHub-hosted runners provide one.
 #
-# The workflow is selected by path: Markdown documentation under backend/, and documentation
-# and task files outside backend/, do not change what this job builds or tests.
+# Pushes and PRs to develop use path filters. Publication and manual runs bypass them.
 # backend/docs/openapi.json is not Markdown: the committed schema is a generated backend
 # artefact, so its change still runs the build.
 name: Backend
 
 on:
+  workflow_call:
+  workflow_dispatch:
   push:
     branches: [develop, master]
     paths:
@@ -18,7 +19,7 @@ on:
       - "!backend/**/*.md"
       - ".github/workflows/backend.yml"
   pull_request:
-    branches: [develop, master]
+    branches: [develop]
     paths:
       - "backend/**"
       - "!backend/**/*.md"
@@ -28,7 +29,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: backend-${{ github.workflow }}-${{ github.ref }}
+  group: backend-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -41,21 +42,24 @@ jobs:
         working-directory: backend
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Set up .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6.1.0
         with:
           dotnet-version: 11.0.101
 
-      - name: Restore
-        run: dotnet restore MySite.slnx
+      - name: Build, test and enforce line coverage
+        shell: pwsh
+        run: ./tools/coverage.ps1
 
-      - name: Build
-        run: dotnet build MySite.slnx --no-restore -c Debug
-
-      - name: Test
-        run: dotnet test MySite.slnx -c Debug
+      - name: Publish backend coverage
+        if: success() || (failure() && hashFiles('backend/TestResults/coverage/*/report/Cobertura.xml') != '')
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: backend-coverage
+          path: backend/TestResults/coverage/*/report/
+          if-no-files-found: error
 
       # The schema is committed and the frontend is generated from it, so a
       # contract change that skipped the regeneration fails here.

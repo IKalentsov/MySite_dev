@@ -6,7 +6,7 @@
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "12.9.1",
+      "version": "12.31.0",
       "onFail": "download"
     }
   },
@@ -19,6 +19,7 @@
     "lint": "eslint .",
     "typecheck": "pnpm --recursive --if-present run typecheck",
     "test": "pnpm --filter @mysite/web test && pnpm --filter @mysite/web test:e2e",
+    "test:coverage": "node scripts/check-coverage.mjs --run",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "node scripts/setup-git-hooks.mjs"

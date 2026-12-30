@@ -1,7 +1,7 @@
 # 01 — Поднять frontend, backend и PostgreSQL одним Docker Compose
 
 Type: task
-Status: ready-for-agent
+Status: resolved
 Priority: P0
 
 Порядок и зависимости — [ROADMAP, № 4](../../../ROADMAP.md).
@@ -144,3 +144,70 @@ Priority: P0
 - Сейчас контейнеризована только PostgreSQL, и это было осознанное локальное упрощение, а не дефект образа. Задача добавляет недостающие образы приложений и объединяет стек.
 - Главные риски: неправильный внутренний адрес API (контейнер ходит на `localhost`), гонка миграций/готовности, автоseed поверх правок из админки и потеря существующего тома при смене имени проекта. Эти места должны быть явно закрыты реализацией и smoke-проверкой.
 - Внутренний адрес API используют и Server Components, и Server Actions. Проверить браузерный сценарий в PR-only smoke-workflow.
+
+## Answer
+
+Из корня после настройки `.env` команда `docker compose up --build -d` поднимает PostgreSQL,
+затем применяет миграции EF и запускает API и Next.js. Проект сохраняет том
+`backend_postgres-data`. Импорт и ввод пароля выполняются явно. При смене пароля возврат
+на вход теперь сохраняет адрес браузера, включая опубликованный порт.
+
+### Проверки
+
+- Из `backend/` выполнены `dotnet build MySite.slnx -m:1` и `dotnet test MySite.slnx`.
+  Оба завершились с кодом 0. Выдержки из вывода:
+
+```text
+Предупреждений: 0
+Ошибок: 0
+итог: 215
+сбой: 0
+успешно: 215
+пропущено: 0
+```
+
+- Из `frontend/` выполнены `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`,
+  `pnpm build`, `pnpm test`. Итоговый код 0, `Tests  48 passed (48)`, `14 passed (11.0s)`.
+  Первый нативный прогон не дождался входа за 5 секунд. Два повторных прогона прошли без
+  изменения таймаутов.
+- Из корня `node --test backend/tools/database.test.mjs` — `pass 4`, `fail 0`.
+  На отдельном проекте `mysitelegacy04` со старым Compose после готовности PostgreSQL
+  записано значение 42. После смены Compose тот же том `mysitelegacy04_postgres-data`
+  вернул 42. Нативный API с этой БД на 25434 вернул 200 на /health/ready.
+- Из корня `docker compose config -q`, `docker compose up --build -d --wait`,
+  `docker compose ps -a`, `docker compose exec -T postgres pg_isready` для проекта
+  `mysitecheck04` на отдельных портах. После `docker compose restart` данные сохранились.
+
+```text
+mysitecheck04-api-1        Up 9 seconds (healthy)     127.0.0.1:25054->5054/tcp
+mysitecheck04-migrate-1    Exited (0) 8 seconds ago
+mysitecheck04-postgres-1   Up 9 seconds (healthy)     127.0.0.1:25433->5432/tcp
+mysitecheck04-web-1        Up 9 seconds (healthy)     127.0.0.1:23000->3000/tcp
+/var/run/postgresql:5432 - accepting connections
+```
+
+- После `docker compose down -v` и `docker compose up -d --wait --no-build` на одноразовом
+  проекте в истории 5 миграций, сайт показал «Пока ничего нет». API и web работают под
+  app и node. Проверено отсутствие локальных файлов окружения в рабочих каталогах образов.
+  При остановке БД readiness вернул 503. Неверный пароль дал 28P01, 0 таблиц public,
+  API остался в Created. Занятый порт дал `port is already allocated` и код 1.
+- `node frontend/apps/web/e2e/compose.mjs` — код 0. Chromium проверил пустую страницу,
+  preview и импорт, русский профиль, опубликованный проект, fallback и скрытый черновик,
+  вход, изменение названия, сохранность после down/up и отзыв сессии.
+  [Compose smoke](https://github.com/IKalentsov/MySite_dev/actions/runs/52517837911),
+  [backend](https://github.com/IKalentsov/MySite_dev/actions/runs/52517837949),
+  [frontend](https://github.com/IKalentsov/MySite_dev/actions/runs/52517838133).
+
+### Изменения и границы
+
+Ветка `feature/docker-compose-stack` от `adb04e2`. Коммиты `3a6bc06` и `4cb51f7`.
+[PR № 50 в develop](https://github.com/IKalentsov/MySite_dev/pull/50).
+
+- Добавлены compose.yaml, .env.example, оба Dockerfile, .github/workflows/compose.yml
+  и frontend/apps/web/e2e/compose.mjs. Удалены backend/docker-compose.yml и backend/.env.example.
+- Изменены .gitignore, оба .dockerignore, Program.cs, database.mjs, next.config.ts,
+  admin/session-expired/route.ts, README.md, ARCHITECTURE.md, backend/content/README.md,
+  docs/run-locally.md и этот тикет. Владелец отдельно разрешил правки WORKFLOW.md и
+  docs/standards/facts.md про Compose.
+- Рабочая БД, локальные секреты и чужой незакоммиченный AGENTS.md оставлены без изменений.
+  Переход на рабочем томе после резервного копирования и слияние PR остаются владельцу.

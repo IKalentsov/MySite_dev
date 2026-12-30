@@ -1,0 +1,9 @@
+{
+  "platformOptions": {
+    "Coverlet": {
+      "include": "[MySite.Application]*,[MySite.Contracts]*,[MySite.Domain]*,[MySite.Infrastructure.Postgres]*,[MySite.Web]*",
+      "excludeByFile": "**/MySite.Infrastructure.Postgres/Migrations/*.cs,**/obj/**/*.generated.cs",
+      "format": "cobertura"
+    }
+  }
+}

@@ -30,11 +30,9 @@ more content can follow without being rebuilt from scratch.
 
 ## Running it locally
 
-[`docs/run-locally.md`](docs/run-locally.md) (in Russian) is the order of operations: Docker Desktop
-and the PostgreSQL container, the migration and the seed, the API in Visual Studio (startup project
-`MySite.Web`, launch profile `http`), then `pnpm dev` in `frontend/` for the page on `:3000`. It
-also lists the two untracked files a fresh clone needs, the map of what lives where, and the fixes
-for the failures that actually happen.
+Follow [the local runbook](docs/run-locally.md) to prepare the root `.env` or reuse an existing database.
+Run `docker compose up --build -d` from the root for the whole stack. For native development
+start only PostgreSQL, then use Visual Studio and `pnpm dev`.
 
 The API builds clean and `dotnet test MySite.slnx` is green: the unit project covers the domain
 rules, the seed pipeline and the locale fallback; the architecture project enforces the dependency

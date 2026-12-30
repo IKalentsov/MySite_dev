@@ -1,7 +1,7 @@
 # 03 — Измерить покрытие backend
 
 Type: task
-Status: ready-for-agent
+Status: resolved
 Priority: P1
 
 Порядок и зависимости — [ROADMAP, № 7](../../../ROADMAP.md).
@@ -22,3 +22,22 @@ Priority: P1
 - В Answer записать исходный коммит, команды, фильтры, ссылки на отчёты и список непокрытых сценариев по риску для следующего этапа.
 
 Перед реализацией прочитать [правила исполнителя](../../../.agents/AGENT-TASKS.md).
+
+## Answer
+
+[PR № 53](https://github.com/IKalentsov/MySite_dev/pull/53), ветка `feature/backend-coverage-baseline`. База `ccb76bdb809112e96a964422335b846c0b65c4c3`, реализация `9f60f43`, `0149438`, `921a0dc`. Код приложения и состав тестов не менялись.
+
+Из `backend/` запустить `pwsh -NoProfile -File tools/coverage.ps1`. [Команда и отчёты](../../../backend/docs/coverage.md). Coverlet.MTP 10.1.1 и ReportGenerator 5.6.5. Одна сборка Debug, затем три запуска с `--no-build`. Архитектурные проверки идут отдельно. Интеграционные тесты используют PostgreSQL в Testcontainers.
+
+- `dotnet build MySite.slnx -m:1` — `Предупреждений: 0`, `Ошибок: 0`. Контрольный `dotnet test MySite.slnx` — `итог: 215`, `сбой: 0`, `успешно: 215`, `пропущено: 0`. Код 0 в обоих случаях. Под покрытием 152 unit и 47 интеграционных, отдельно 16 архитектурных.
+- Для каждого проекта из `src/` в MySite.slnx применяется фильтр `[имя сборки]*`. Обе группы содержат MySite.Application, MySite.Contracts, MySite.Domain, MySite.Infrastructure.Postgres и MySite.Web. Тестовые сборки и negative fixture вне списка. Исключено `**/MySite.Infrastructure.Postgres/Migrations/*.cs` (включая Designer и snapshot) и `**/obj/**/*.generated.cs` (генератор OpenAPI). Фильтры заданы в `tests/testconfig.json` и сверяются с решением. На Linux прежний вариант с аргументами CLI пропустил в отчёт Docker.DotNet, и проверка его отклонила. Даже при нуле попаданий в Infrastructure.Postgres в unit-отчёте знаменатель тот же.
+- Локально **2 043 / 2 205 (92,65%)**. Unit покрыли 1 090 строк, интеграционные 1 906. На пересечении 953 строки, включая `MySite.Application/Content/ContentRules.cs:24`. Каждая вошла один раз. До цели 70% добавлять тесты не требуется.
+- Контрольный замер с unit и семью интеграционными тестами (`--filter-class MySite.IntegrationTests.ContentRepositoryTests`) дал 1 257 / 2 205 (57,01%), код 0. В отдельных копиях входных данных проверены отказ без интеграционного XML, с пустым файлом и без одной сборки. Обязательный порог остаётся в № 9.
+
+Приоритеты среди 162 непокрытых строк для следующего этапа
+
+1. Высокий риск — отказ БД при смене пароля и импорте, команды migrate/seed/password через точку входа, ошибки подключения в проверке готовности PostgreSQL.
+2. Средний — пустое тело запроса админки, дубли локалей и отсутствующие переводы в AdminContentValidator, некорректные данные seed.
+3. Ниже — выход без токена и интерактивный ввод пароля с консоли.
+
+[Backend CI](https://github.com/IKalentsov/MySite_dev/actions/runs/52640925770) подтвердил 2 043 / 2 205 (92,65%) на Ubuntu. Проверка OpenAPI прошла. [Артефакт backend-coverage с HTML и Cobertura](https://github.com/IKalentsov/MySite_dev/actions/runs/52640925770/artifacts/18196045677).

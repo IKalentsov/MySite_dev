@@ -28,6 +28,10 @@ Backend versions are stated once, in `backend/Directory.Packages.props`. No `.cs
 
 ## Projects
 
+Root `compose.yaml` connects Next.js to `http://api:5054` server-side and the API to `postgres:5432`.
+The API image also runs a one-shot EF migrator after PostgreSQL readiness. Only a successful
+migration starts the API. Next.js waits for /health/ready. Content import remains explicit.
+
 ```
 backend/
 ├── MySite.slnx
@@ -36,7 +40,7 @@ backend/
 ├── .globalconfig                analyser severities
 ├── .gitignore                   build output and files holding real secrets
 ├── global.json                  test runner mode
-├── docker-compose.yml           PostgreSQL for local development
+├── Dockerfile                   API runtime and migration command
 ├── content/                     the content file the seed command reads, and its README
 ├── docs/                        openapi.json: the API contract, generated explicitly and committed
 ├── src/
@@ -154,8 +158,8 @@ The first write surface is the owner-only admin panel ([ADR-0008](docs/adr/0008-
   live in plain model modules, not in client modules. The three admin forms use
   `react-hook-form` with `zod` through `@hookform/resolvers`; the zod schemas are the single
   source of the form types and messages, and the same schemas validate the server action input.
-- **Coexistence with seed.** The seed command keeps its mechanics and is now explicitly initial fill,
-  test fixture and an explicit reset from the file; rerunning it can overwrite content edited in the
+- **Coexistence with seed.** Seed supports initial fill, test fixtures and an explicit reset
+  from the file. Running it with `--confirm` can overwrite content edited in the
   admin panel. The JSON file is not a mirror of the database.
 
 ## Frontend
@@ -191,8 +195,13 @@ apps/web/src/app → _pages → widgets → features → entities → shared
   `src/index.ts` exposes `createApiClient`, `getHome`, `ApiError` and the response types. Both
   generated artefacts — the schema and `src/generated/openapi.d.ts` — are committed and never edited
   by hand; CI regenerates each and fails on a non-empty `git diff`. Only the `pages` layer may
-  import the package. ESLint enforces this boundary. Server code in `_pages/home/api` and
-  `_pages/admin/api` calls the client. The base URL is
+  import the package. ESLint enforces this boundary. The home loader and the admin loaders,
+  API wrapper and session module import `server-only`. Next.js rejects client imports of these
+  modules at build time. Type-only imports, form mapping and Server Action references remain
+  available to client code. To verify the guard, run
+  `pnpm --filter @mysite/web exec node --test e2e/server-only.test.mjs` from `frontend/`
+  before `pnpm build`. The test removes its temporary client route after the expected build failure.
+  The base URL is
   `API_BASE_URL`, `http://localhost:5054` by default.
 - One screen, one data boundary: `_pages/home/api/get-home-content.ts` calls `getHome` from the
   client and returns `{ profile, projects }`. The API pages projects by cursor; the data function
@@ -213,9 +222,9 @@ apps/web/src/app → _pages → widgets → features → entities → shared
   a card whose props name the fields it renders: the generated contract stays the single source of
   truth, while no layer below `pages` imports the API client.
 - The gates, from `frontend/`, are `pnpm lint`, `pnpm typecheck`, `pnpm build` and `pnpm test`
-  (Vitest, then Playwright; the data-path e2e needs the local stack). Playwright alone is
-  `pnpm --filter @mysite/web test:e2e`. The exact commands, prerequisites, hook and CI are in
-  `WORKFLOW.md`.
+  (Vitest, then Playwright; the data-path E2E starts its own stack). Playwright alone is
+  `pnpm --filter @mysite/web test:e2e`. See [local commands](WORKFLOW.md#frontend)
+  and [CI triggers](#ci-triggers).
 
 ## Current shape of the code
 
@@ -228,8 +237,10 @@ service, and their adapters) was removed entirely ([ADR-0006](docs/adr/0006-iden
 
 The second use case is content seeding, and it is deliberately not an HTTP one. `Program.cs`
 dispatches the `seed` verb before the web host starts serving: it reads the file named by `--file`,
-resolves `ISeedContentService`, and turns the result into an exit code (`0` seeded, `1` invalid
-input, `2` database failure). `SeedContentService` (in `Application`) parses and validates the JSON —
+resolves `ISeedContentService`, and turns the result into an exit code (`0` previewed or seeded,
+`1` invalid input or missing confirmation, `2` database failure). With `--preview` the writer
+returns the comparison before mutating entities. By default any update blocks the entire import.
+`--confirm` authorizes updates after a fresh comparison. `SeedContentService` (in `Application`) parses and validates the JSON —
 `ContentSeedParser` and `ContentSeedValidator` are pure functions with no I/O, no clock and no
 database — and hands a `ContentSeedPlan` to `IContentSeedWriter`, which `Infrastructure.Postgres`
 implements as one transaction: the profile is created when the table is empty and updated in place
@@ -355,16 +366,51 @@ The frontend's test contour is installed: Vitest 5.1.2 with React
 Testing Library and MSW in `apps/web`, and Playwright 1.66.0 in `apps/web/e2e`. Component tests cover
 the synchronous view and the route's loading and error files; MSW covers the API client and the
 server-side cursor walk (including 20 + 1 and 20 + 20 + 1 pages); and Playwright drives the
-server-rendered page against the real API and database. The CI frontend job starts PostgreSQL, runs
-the migrations, seeds the shipped content plus the 19-project pagination fixture, starts the API
-and runs the data-path specs without a skip, so the project beyond the first page is checked
-through Next.js → API → PostgreSQL. Local public setup also seeds the configured database and can
-overwrite edited content. The admin project uses Next on 3101, an API on 5055 and, by default,
-`mysite_e2e_admin` on the same PostgreSQL server. Concurrent runs share that name and a
-temporary credentials path. `E2E_SKIP_DATA_PATH=1` skips setup and data tests but still loads
-the server configuration. See [the E2E prerequisites](WORKFLOW.md#end-to-end-tests). The asynchronous Server Component itself is tested by no runner, which is why its
+server-rendered page against the real API and database. Local and CI runs use `apps/web/e2e/run.mjs`.
+Each run owns a PostgreSQL container with two newly migrated databases, distinct API and Next
+processes on dynamic loopback ports and private copies of the built frontend. Only public checks
+receive the pagination fixture. Sequential admin checks use a temporary owner and verify that
+profile edits leave the public suite unchanged. The local opt-out starts only public Next.js.
+See [the E2E prerequisites](WORKFLOW.md#end-to-end-tests). The asynchronous Server Component itself is tested by no runner, which is why its
 data path is an end-to-end test. The frontend gates are the generated-client diff, lint, typecheck,
-build, `test` and `test:e2e`.
+build, `test:coverage` and `test:e2e`.
+
+After checking the generated client, the Frontend job runs lint, typecheck and build in
+sequence while it installs Chromium and builds the backend with EF tooling in parallel.
+Type generation and the Next.js build both write to `.next`. The job checks both background
+exit codes before coverage and E2E. Only the pnpm store is restored from cache.
+
+Run `pnpm test:coverage` from `frontend/` to run the same Vitest suite with V8 as CI.
+Open `apps/web/coverage/index.html` for line details or read `coverage-summary.json` beside it.
+The Frontend workflow publishes both in the `frontend-coverage` artifact and shows covered
+and executable lines, the percentage, threshold and verdict in the job summary. At least
+70% of all executable lines must be covered, comparing counts before rounding. A shortfall
+fails the check and keeps the artifact available. Missing, empty or incomplete reports also
+fail the check. Playwright runs separately and contributes no lines.
+
+The denominator includes unimported TypeScript and TSX in `apps/web/src` and `packages/*/src`.
+Source roots keep build outputs, tooling and Playwright outside the measurement. Test files,
+setup, mocks, fixtures, config files and declarations (including generated OpenAPI types)
+are excluded. Type-only modules and pure re-exports contribute zero executable lines.
+
+## CI triggers
+
+On PRs to `develop` and pushes to `develop` or `master`, [Backend](.github/workflows/backend.yml)
+and [Frontend](.github/workflows/frontend.yml) use path filters. Each checks changes to its
+own workflow. Non-Markdown files under `backend/` trigger both, including API changes with
+no schema diff. Non-Markdown files under `frontend/` trigger Frontend. This includes each
+directory's Dockerfile. Changes limited to root Compose files or Markdown trigger neither.
+
+Every PR to `master` runs [Publication](.github/workflows/publication.yml) regardless of paths.
+It calls Backend, Frontend and [Compose smoke](.github/workflows/compose.yml) in parallel.
+Compose builds the API and web images on a fresh runner and checks that edits and the owner
+session survive container recreation. Only three successful results pass `Publication checks`.
+Require this check in GitHub branch protection for `master` only. Publication does not deploy.
+
+For packaging changes, run `node frontend/apps/web/e2e/compose.mjs` from the repository root
+with the [local prerequisites](WORKFLOW.md#local-compose-stack). Once the workflow is on
+the default branch (`master`), use **Actions → Compose smoke → Run workflow** and select a
+branch to check packaging independently. Manual runs bypass path filters.
 
 ## Known deviations from the harness rules
 
@@ -379,9 +425,7 @@ Live findings about the system. A resolved finding leaves the list rather than b
 Product scope and directions are in [`docs/product.md`](docs/product.md); the reasons behind
 accepted decisions are in [`docs/adr/`](docs/adr/).
 
-- **Server-only is a convention, not a compiler guard.** `_pages/home/api/get-home-content.ts` is an
-  ordinary module and no `server-only` package marks it. ESLint keeps `@mysite/api-client` inside
-  the `pages` layer, but it does not make a client import of the data function fail the build.
+No open findings.
 
 ## What is deliberately absent
 

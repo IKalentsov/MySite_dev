@@ -16,7 +16,7 @@ public sealed class SeedContentService : ISeedContentService
 
     /// <inheritdoc />
     public async Task<SeedContentResult> SeedAsync(
-        string json, CancellationToken cancellationToken)
+        string json, SeedMode mode, CancellationToken cancellationToken)
     {
         SiteContentFile file;
 
@@ -37,9 +37,9 @@ public sealed class SeedContentService : ISeedContentService
             return SeedContentResult.Invalid(validation.Errors);
         }
 
-        var plan = ContentSeedPlanBuilder.Build(file);
+        var plan = ContentSeedPlanBuilder.Build(file, mode);
         var outcome = await _writer.SeedAsync(plan, cancellationToken);
 
-        return SeedContentResult.Seeded(outcome, validation.TranslationGaps);
+        return SeedContentResult.Evaluated(outcome, validation.TranslationGaps);
     }
 }

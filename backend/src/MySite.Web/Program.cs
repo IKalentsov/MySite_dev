@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.EntityFrameworkCore;
+using MySite.Infrastructure.Postgres.Persistence;
 using MySite.Web;
 using MySite.Web.HealthChecks;
 using MySite.Web.Middleware;
@@ -11,6 +13,14 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProgramDependencies(builder.Configuration);
 
 var app = builder.Build();
+
+if (args is ["migrate"])
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var database = scope.ServiceProvider.GetRequiredService<MySiteDbContext>();
+    await database.Database.MigrateAsync();
+    return 0;
+}
 
 if (SeedCommand.IsRequested(args))
 {

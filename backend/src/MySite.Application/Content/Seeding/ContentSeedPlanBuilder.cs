@@ -7,13 +7,14 @@ internal static class ContentSeedPlanBuilder
 {
     /// <summary>Builds a seed plan from a validated content file.</summary>
     /// <param name="file">A content file that has already passed validation.</param>
+    /// <param name="mode">The requested write policy.</param>
     /// <returns>A seed plan ready for the infrastructure writer.</returns>
-    internal static ContentSeedPlan Build(SiteContentFile file)
+    internal static ContentSeedPlan Build(SiteContentFile file, SeedMode mode)
     {
         var profileTexts = MapProfileTexts(file.Profile);
         var projectSeeds = file.Projects?.Select(MapProjectSeed).ToList() ?? [];
 
-        return new(new(profileTexts), projectSeeds);
+        return new(new(profileTexts), projectSeeds, mode);
     }
 
     private static IReadOnlyList<ProfileText> MapProfileTexts(ProfileContent? profile)

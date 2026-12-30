@@ -18,7 +18,7 @@ public sealed class SeedContentResult
     /// <summary>The overall status of the seed operation.</summary>
     public SeedContentStatus Status { get; }
 
-    /// <summary>Details about what changed, present only when <see cref="Status"/> is <see cref="SeedContentStatus.Seeded"/>.</summary>
+    /// <summary>The evaluated plan for valid input.</summary>
     public ContentSeedOutcome? Outcome { get; }
 
     /// <summary>Projects the file leaves in a state where the default locale text is shown instead.</summary>
@@ -27,14 +27,14 @@ public sealed class SeedContentResult
     /// <summary>Error messages, present only when <see cref="Status"/> is <see cref="SeedContentStatus.Invalid"/>.</summary>
     public IReadOnlyList<string> Errors { get; }
 
-    /// <summary>Creates a successful seed result.</summary>
+    /// <summary>Creates a result for a validated plan.</summary>
     /// <param name="outcome">Details about what changed in storage.</param>
     /// <param name="translationGaps">Projects missing the English translation.</param>
-    /// <returns>A seeded result with no errors.</returns>
-    public static SeedContentResult Seeded(
+    /// <returns>A result with no errors.</returns>
+    public static SeedContentResult Evaluated(
         ContentSeedOutcome outcome,
         IReadOnlyList<string> translationGaps) =>
-        new(SeedContentStatus.Seeded, outcome, translationGaps, []);
+        new(outcome.Status, outcome, translationGaps, []);
 
     /// <summary>Creates an invalid seed result from validation errors.</summary>
     /// <param name="errors">The errors that prevented the seed.</param>

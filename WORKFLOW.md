@@ -57,20 +57,36 @@ runs each rule against a deliberately broken fixture assembly that must fail it;
 project starts its own PostgreSQL container through Testcontainers, so Docker has to be running for
 the solution-wide run.
 
-## Database
+## Local Compose stack
+
+Run from the repository root. Copy `.env.example` to `.env` and replace the temporary password.
+For existing data, follow the [backup and transition steps](docs/run-locally.md) first.
+Compose keeps the original project and volume (`backend_postgres-data`).
 
 ```powershell
-docker compose up -d
+docker compose up --build -d
+docker compose ps -a
+docker compose logs --tail 50 migrate api web
+docker compose run --rm --no-deps api seed --file content/site-content.json --preview
+docker compose run --rm --no-deps api seed --file content/site-content.json
+docker compose run --rm --no-deps api password
 docker compose down
 ```
 
-`docker-compose.yml` starts one PostgreSQL service behind a named volume, shaped after the
-DirectoryService project's compose file: the credentials come from `backend/.env` (untracked;
-`.env.example` is the template), the container restarts itself, and the volume is mounted at the
-image's own `PGDATA` rather than at a guessed path. Two differences from that template are
-deliberate and commented in the file: the container is named `mysite_postgres` rather than the
-template's generic `postgres`, which another project already uses, and the image tag is pinned,
-because the volume layout belongs to a PostgreSQL major version.
+PostgreSQL readiness gates EF migrations, then API readiness gates Next.js. Visit localhost:3000
+and localhost:5054/health/ready. Import and password setup are optional. Adding `--confirm`
+to the import can overwrite edits. Rebuild after source changes (no hot reload).
+Only `down -v` removes the volume.
+
+To reproduce the PR smoke test, install the frontend dependencies and Chromium as in
+[End-to-end tests](#end-to-end-tests), then run `node frontend/apps/web/e2e/compose.mjs`
+from the root. It uses a unique project, temporary credentials and dynamic loopback ports,
+checks the public page and owner edits across recreation and removes its own volume.
+
+## Database
+
+For native development run `docker compose up -d --wait postgres` from the root, then switch to
+`backend/` for the migration and API commands below.
 
 **It listens on `localhost:5433`, not 5432.** A native PostgreSQL service is installed on this
 machine and owns port 5432, and Windows resolves `localhost` to `::1` first — a container published
@@ -158,8 +174,8 @@ repeats a range. Node 24 or newer and pnpm 12.9.1 are expected (`engines.node`,
 | `pnpm typecheck` | `next typegen` and `tsc --noEmit` in `apps/web`, plus `tsc --noEmit` in the typed workspace packages (root `pnpm --recursive --if-present run typecheck`) |
 | `pnpm build` | `next build` for `apps/web`; it also type-checks the routes and writes the production bundle |
 | `pnpm --filter @mysite/api-client generate` | regenerates the client types from `backend/docs/openapi.json`; see "Generated API client" below |
-| `pnpm test` | Vitest followed by Playwright. **Writes fixtures to the configured database.** Read [End-to-end tests](#end-to-end-tests) first. |
-| `pnpm --filter @mysite/web test:e2e` | Playwright only. See [database writes and opt-out limits](#end-to-end-tests) before running. |
+| `pnpm test` | Vitest followed by [isolated Playwright](#end-to-end-tests). |
+| `pnpm --filter @mysite/web test:e2e` | Playwright and its configuration test. See [prerequisites](#end-to-end-tests). |
 
 `pnpm format` rewrites files with Prettier 3.9.9 and `pnpm format:check` reports instead of writing.
 Formatting is not a gate of its own: ESLint only turns off the rules Prettier owns.
@@ -173,87 +189,97 @@ absent so typed and boundary rules do not reuse stale results. Lefthook looks fo
 config at the Git root, which is the repository root, not `frontend/`; the committed hook therefore
 passes `LEFTHOOK_CONFIG` explicitly instead of relying on `lefthook install`.
 
-CI has two independent workflows, and each runs only when its own path filter matches a pull
-request or a push to `develop`:
+### GitHub Actions
 
-| Workflow | Runs when the change touches |
-|---|---|
-| `.github/workflows/backend.yml` | `backend/**` except Markdown, or the workflow itself |
-| `.github/workflows/frontend.yml` | `frontend/**` except Markdown, `backend/docs/openapi.json` or the workflow itself |
+- [Backend](.github/workflows/backend.yml) builds and tests the solution and checks the committed OpenAPI document.
+- [Frontend](.github/workflows/frontend.yml) checks the generated client, lint, types, build and Vitest, then runs Playwright against Next.js, the API and PostgreSQL. API behaviour, migrations and seed data can change even when the schema stays the same.
+- [Compose smoke](.github/workflows/compose.yml) runs the [Compose smoke test](#local-compose-stack) on pull requests only.
 
-Markdown files under `backend/` and `frontend/` are excluded from those path filters. A change
-limited to `docs/`, `.scratch/`, `.agents/`, the root Markdown files or a README inside `backend/`
-or `frontend/` triggers neither workflow.
-The generated schema `backend/docs/openapi.json` is the one deliberate overlap: the backend
-workflow checks that it matches the backend, and the frontend workflow checks that the committed
-client types were regenerated from it.
+The PR columns use the target branch and the full PR diff. For a mixed change, combine the
+workflows from all matching rows. A push to any other branch triggers no push workflow, but
+updating an open PR can still trigger its PR checks.
 
-In `.github/workflows/frontend.yml`, with pnpm 12.9.1, Node 24.18.0 and .NET SDK 11.0.101
+| Changed files | PR to `develop` or `master` | PR to another branch | Push to `develop` or `master` |
+|---|---|---|---|
+| `backend/**` except `*.md`, including API code, migrations, seed, tests, build settings and `backend/docs/openapi.json` | Backend, Frontend, Compose | Frontend, Compose | Backend, Frontend |
+| `frontend/**` except `*.md`, including workspace settings and Playwright tests | Frontend, Compose | Frontend, Compose | Frontend |
+| `compose.yaml` or `.env.example` at the root | Compose | Compose | — |
+| `.github/workflows/backend.yml` | Backend | — | Backend |
+| `.github/workflows/frontend.yml` | Frontend | Frontend | Frontend |
+| `.github/workflows/compose.yml` | Compose | Compose | — |
+| `*.md` inside `backend/` or `frontend/` | Compose | Compose | — |
+| Other paths, including root Markdown, `docs/`, `.scratch/` and root `.dockerignore` | — | — | — |
+
+For example, editing a frontend README alongside API code runs all three workflows on a PR
+to `develop`. Editing that README alone runs only Compose. The Compose build contexts are
+`./backend` and `./frontend`, each with its own `.dockerignore`.
+
+Once `workflow_dispatch` is on the default branch (`master`), open **Actions**, select
+**Backend** or **Frontend**, choose **Run workflow** and select the branch to check.
+Manual runs bypass path filters. Start each workflow separately to run both.
+For the same workflow and branch, a new manual run cancels an earlier manual run
+and leaves automatic checks running.
+
+In `.github/workflows/frontend.yml`, with pnpm 12.31.0, Node 24.18.0 and .NET SDK 11.0.101
 pinned, the job runs
 `pnpm install --frozen-lockfile` → `pnpm --filter @mysite/api-client generate` → `git diff
 --exit-code -- frontend/packages/api-client` → `pnpm lint` → `pnpm typecheck` → `pnpm build` →
 install Chromium → `pnpm --filter @mysite/web test`.
 
-The job then prepares the real stack for `pnpm --filter @mysite/web test:e2e`: PostgreSQL 18.6,
-`dotnet ef database update`, seeding `backend/content/site-content.json` and
-`frontend/apps/web/e2e/fixtures/many-projects.json`, and the API on `http://127.0.0.1:5054`.
-Playwright's global setup runs the fixture seed again idempotently, and the data-path specs run
-without a skip. The extra `backend/docs/openapi.json` trigger is what makes a schema-only backend
-change run the generated-types diff instead of bypassing the frontend job.
+The job builds the backend, installs dotnet-ef 11.0.1 and runs the same E2E command as local
+development. Docker must be available. The backend workflow keeps its own Testcontainers setup.
 
 ## End-to-end tests
 
-**Use disposable data for the full suite.** Public setup runs seed against the configured backend database.
-It can replace the profile and matching projects and adds 19 pagination fixtures. Changing only
-`API_BASE_URL` does not redirect seed. Local Playwright can reuse running servers. Run the full
-suite in CI or on a disposable development stack with no owner data or existing servers.
+With dependencies installed, Docker running and dotnet-ef 11.0.1 on PATH, build once after
+changing application code. Existing development servers can stay running. No Compose, development
+settings, manual migration, password or seed step is needed for E2E.
 
-`apps/web/playwright.config.ts` defines two Chromium projects. Public tests use Next on 3100
-and the external API on 5054. The admin project uses Next on 3101 and its own API on 5055.
-By default `e2e/admin-stack.ts` derives a database on the configured PostgreSQL server.
-Playwright evaluates that configuration even when the data tests are skipped.
+```powershell
+# from backend/
+dotnet build MySite.slnx -m:1
+Set-Location ../frontend
+pnpm --filter @mysite/web exec playwright install chromium
+pnpm build
+pnpm --filter @mysite/web test:e2e
+```
 
-| Spec | What it checks | What it needs |
-|---|---|---|
-| `e2e/admin.spec.ts` | sign-in, project publication, profile edits and sign-out | built backend, EF tools and the separate admin database prepared by global setup |
-| `e2e/home.spec.ts` | the smoke path: `/` redirects to `/ru` and `<html lang="ru">` is set | a build, nothing else |
-| `e2e/page.spec.ts` | the page's real data path: the profile and three published seed projects, the unpublished project staying hidden, the Russian fallback on `/en` (ADR-0005), the locale switch, the projects past the first API page, no horizontal scroll at 320 px or 360 px, the theme following the system preference | a build, the API on `:5054` and the seeded database (the global setup adds the 19-project pagination fixture) |
+Use `pnpm test` from frontend for Vitest plus E2E, or `pnpm --filter @mysite/web test` for Vitest
+alone. Run E2E through the package script so that `apps/web/e2e/run.mjs` owns the entire lifecycle.
+It prints the run ID, Docker ID and loopback addresses. Each run starts PostgreSQL 18.6 on a
+dynamic port, applies migrations to two fresh databases and imports the versioned site content.
+Only the public database receives the 19 extra pagination projects. Only the admin database gets
+an owner with a random password. The four admin scenarios run one at a time. Both suites start
+their own API and Next processes with separate copies of the production build.
+
+| Spec | What it checks |
+|---|---|
+| `e2e/home.spec.ts` | Redirect from `/` to `/ru` and the document language |
+| `e2e/page.spec.ts` | Profile, publication visibility, translation fallback, locale switch, cursor pagination, reflow at 320 and 360 px and system theme |
+| `e2e/admin.spec.ts` | Sign-in, project publication, profile edits, isolation from the public database and sign-out |
 
 The screen's four states are component-level facts and live in Vitest: `_pages/home/ui/home-page-view.test.tsx`
 covers empty, success and both partial results, `src/__tests__/loading.test.tsx` the loading skeleton and
 `src/__tests__/error-boundary.test.tsx` the error boundary with its retry. Playwright checks the data path
 those components receive from the real API.
 
-On a disposable stack with the [database](#database) configured and dependencies installed,
-build the backend first (admin startup uses `--no-build`). Run the frontend commands in a second terminal.
+For a local smoke, layout and theme check without Docker or the backend, use the built frontend:
 
 ```powershell
-# from backend/
-dotnet build MySite.slnx -m:1
-docker compose up -d
-docker compose ps                                                              # mysite_postgres … Up
-dotnet ef database update -p src/MySite.Infrastructure.Postgres -s src/MySite.Web
-dotnet run --project src/MySite.Web -- seed --file ../../content/site-content.json
-dotnet run --project src/MySite.Web                                            # API on http://localhost:5054
-
-# from frontend/
-pnpm build
-pnpm --filter @mysite/web test:e2e
+$env:E2E_SKIP_DATA_PATH = "1"
+try { pnpm --filter @mysite/web test:e2e } finally { Remove-Item Env:E2E_SKIP_DATA_PATH }
 ```
 
-The API base URL is `API_BASE_URL` and defaults to `http://localhost:5054`; point it somewhere else
-and the page renders its error state instead. Without the API the data-path spec fails.
+CI rejects this flag. A failed Docker command or failed preparation fails the full suite.
 
-CI runs the full suite. The frontend workflow supplies PostgreSQL,
-the migrations, the main seed, the pagination fixture and the API as described above, and
-Playwright runs the data-path specs without a skip. The skip is only an explicit opt-out:
-`E2E_SKIP_DATA_PATH=1` makes `global-setup.ts` skip the fixture seed and makes the API-dependent
-tests in `e2e/page.spec.ts` and `e2e/admin.spec.ts` skip. Playwright still configures and
-starts its web servers. Use `pnpm --filter @mysite/web test` for Vitest alone.
-
-Locally the fixture is not another manual prerequisite: `global-setup.ts` seeds
-`e2e/fixtures/many-projects.json` on every Playwright run unless the opt-out is set. The stack,
-migrations, main seed and API from the commands above still have to be running for the full suite.
+Under `frontend/apps/web`, reports stay in `playwright-report/<id>` and test output in
+`test-results/output-<id>`. Success, error and cancellation stop the child processes, remove
+the container and its anonymous volume by container ID and remove `test-results/<id>`
+and the printed `mysite-<id>` directory under the system temp root.
+After a hard kill, use `docker ps -a --no-trunc --filter "label=mysite.e2e=<id>"` with the exact
+printed run ID. Verify the name and ID before running `docker rm -fv <container-id>`. Check
+the printed ports and process command lines before stopping any surviving children. Remove
+only the matching temporary directories once those processes have stopped. Never clean by prefix.
 
 ## Generated API client
 
@@ -328,7 +354,7 @@ only needs a non-empty connection string.
    `CODING_STANDARDS.md` when a code rule changed; `docs/standards/process.md` or
    `docs/standards/facts.md` when a process rule or a project fact changed.
 6. For frontend work, `pnpm lint`, `pnpm typecheck`, `pnpm build` and `pnpm test` from `frontend/`
-   pass with no errors and no warnings; the Playwright data path runs with the local stack up
+   pass with no errors and no warnings; the Playwright data path runs on its isolated stack
    (`pnpm --filter @mysite/web test:e2e`). The build stays inside the bundle budget; a screen
    implements the four mandatory states and passes the accessibility checklist; and state that must
    be shareable through a link is reproducible from the URL.
