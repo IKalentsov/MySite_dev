@@ -1,7 +1,7 @@
 # 01 — Включить порог 70% для backend
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 03
 Priority: P1
 
@@ -54,3 +54,47 @@ Priority: P1
 - Архитектурные тесты загружают сборки и могут формально исполнять код, но проверяют структуру, поэтому их вклад в продуктовое покрытие был бы обманчивым. Интеграционные тесты, напротив, проверяют реальные сценарии хранения и входят в aggregate.
 - 70% — пол, а не цель. Если после добавления тестов процент выше, это нормально; важнее, чтобы новые тесты ловили реальные поломки. Если исключение неизбежно, оно должно быть узким, объяснённым и видимым в ревью.
 - Пересечение с задачей об ускорении пайплайна — только CI-конфигурация. Сначала пусть зелёный гейт существует и измеряет; оптимизация не должна уменьшать покрытие или пропускать его.
+
+## Answer
+
+Ветка `feature/backend-coverage-gate`, коммит `5c6156d`, [PR № 55](https://github.com/IKalentsov/MySite_dev/pull/55).
+
+До и после изменения покрыто **2 043 из 2 205 строк (92,65%)**. Порог 70% теперь обязателен локально и в CI. Сравнение идёт по числу строк до форматирования. При провале порога остаются сводка и подробный отчёт.
+
+Состав пяти сборок и объединение попаданий unit и integration по файлу и строке сохранены. Например, Infrastructure.Postgres остаётся в unit-отчёте при нуле попаданий. Тестовые сборки и negative fixture не относятся к рабочему коду, архитектурные тесты проверяют структуру и запускаются отдельно. Миграции EF со snapshot и файлы генератора в obj исключены как сгенерированные. Новых исключений нет. Исходный замер выше порога, поэтому тесты приложения не менялись.
+
+Из `backend/` выполнена команда `pwsh -NoProfile -File tools/coverage.ps1` (код 0). Выдержки из двух запусков:
+
+```text
+Backend line coverage **92,65%** (2043/2205 lines). Target 70% (met, informational).
+
+    Предупреждений: 0
+    Ошибок: 0
+  успешно: 16
+  успешно: 152
+  успешно: 47
+Backend line coverage **92,65%** (2043/2205 lines). Required 70%: **PASS**.
+```
+
+Архитектурные, unit и интеграционные тесты на PostgreSQL через Testcontainers прошли. Повторный запуск `dotnet test MySite.slnx --no-build` (код 0):
+
+```text
+  итог: 215
+  сбой: 0
+  успешно: 215
+  пропущено: 0
+```
+
+На временных парах отчётов Cobertura проверена команда `pwsh -NoProfile -File tools/merge-coverage.ps1 -Run $path -Assemblies Sample`. Отсутствующий и пустой XML дали код 1. Для 6 999 и 69 999 код 1, для 7 000 код 0. Сводки:
+
+```text
+Backend line coverage **69,99%** (6999/10000 lines). Required 70%: **FAIL**.
+Backend line coverage **70,00%** (7000/10000 lines). Required 70%: **PASS**.
+Backend line coverage **69,99%** (69999/100000 lines). Required 70%: **FAIL**.
+```
+
+`dotnet build src/MySite.Web/MySite.Web.csproj -m:1 --no-restore -p:OpenApiGenerateDocumentsOnBuild=true` и `git diff --exit-code -- docs/openapi.json` завершились с кодом 0.
+
+Изменены `backend/tools/merge-coverage.ps1`, `.github/workflows/backend.yml`, `backend/docs/coverage.md` и этот тикет. Созданных и удалённых файлов нет. Frontend остаётся в № 10. Владельцу остаётся ревью и слияние PR.
+
+[Backend CI на Ubuntu](https://github.com/IKalentsov/MySite_dev/actions/runs/52644630683) прошёл, включая проверку OpenAPI. В журнале `Backend line coverage **92.65%** (2043/2205 lines). Required 70%: **PASS**.` Опубликован [backend-coverage с HTML и Cobertura](https://github.com/IKalentsov/MySite_dev/actions/runs/52644630683/artifacts/18196812777).
