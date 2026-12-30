@@ -49,11 +49,12 @@ jobs:
         with:
           dotnet-version: 11.0.101
 
-      - name: Build, test and measure line coverage
+      - name: Build, test and enforce line coverage
         shell: pwsh
         run: ./tools/coverage.ps1
 
       - name: Publish backend coverage
+        if: success() || (failure() && hashFiles('backend/TestResults/coverage/*/report/Cobertura.xml') != '')
         uses: actions/upload-artifact@v7.0.2
         with:
           name: backend-coverage

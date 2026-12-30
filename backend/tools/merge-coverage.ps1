@@ -47,8 +47,12 @@ if ($total -ne $result.coverage.'lines-valid' -or $count -ne $result.coverage.'l
     throw 'Incomplete merged coverage report.'
 }
 
-$status = if (100 * $count -ge 70 * $total) { 'met' } else { 'below target' }
-$summary = 'Backend line coverage **{0:F2}%** ({1}/{2} lines). Target 70% ({3}, informational).' -f (100 * $count / $total), $count, $total, $status
+$minimum = 70
+$passed = 100 * $count -ge $minimum * $total
+$status = if ($passed) { 'PASS' } else { 'FAIL' }
+$percent = [Math]::Floor(10000 * $count / $total) / 100
+$summary = 'Backend line coverage **{0:F2}%** ({1}/{2} lines). Required {3}%: **{4}**.' -f $percent, $count, $total, $minimum, $status
 Write-Host $summary
 Write-Host "$target/index.html"
 if ($env:GITHUB_STEP_SUMMARY) { Add-Content $env:GITHUB_STEP_SUMMARY $summary }
+if (!$passed) { throw "Backend line coverage is below $minimum%." }

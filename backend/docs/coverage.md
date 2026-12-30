@@ -19,10 +19,14 @@ Files with no hits still contribute their executable lines.
 
 Both reports must contain the same executable lines. The script checks ReportGenerator's
 merged totals against the union of covered file and line pairs. A line hit in both suites
-counts once. Missing or inconsistent data and failed tests fail the command.
-The 70% target is informational during baseline measurement.
+counts once. Missing, empty or inconsistent reports and failed tests fail the command.
+
+Both the local command and CI require **at least 70%** of executable lines across
+the five production projects. The check compares the exact counts before formatting
+the percentage. For example, 6,999 of 10,000 lines fail and 7,000 pass.
 
 The command prints the path to `TestResults/coverage/<run>/report/index.html`.
 The same directory contains `Cobertura.xml`. In GitHub Actions, open the Backend run
-summary for counts and percentage or download the **backend-coverage** artifact
-and extract it before opening the HTML.
+summary for counts, percentage, threshold and verdict. The **backend-coverage**
+artifact remains available even when coverage falls below the threshold.
+Extract it before opening the HTML.
