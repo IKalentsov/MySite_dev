@@ -14,25 +14,25 @@ test.beforeEach(({ page }) => {
   );
 });
 
-async function checkHeader(page: Page, select: Locator) {
-  await expect(select).toBeVisible();
+async function checkHeader(page: Page, toggle: Locator) {
+  await expect(toggle).toBeVisible();
   await expect(page.getByRole("navigation")).toBeVisible();
   const layout = await page.locator("header").evaluate((header) => {
     const nav = header.querySelector("nav")!.getBoundingClientRect();
-    const label = header.querySelector("label")!.getBoundingClientRect();
+    const button = header.querySelector("button")!.getBoundingClientRect();
     return {
       fits:
         header.scrollWidth <= header.clientWidth &&
         header.getBoundingClientRect().right <= innerWidth,
-      separated: nav.right <= label.left || nav.bottom <= label.top,
+      separated: nav.right <= button.left || nav.bottom <= button.top,
     };
   });
   expect(layout).toEqual({ fits: true, separated: true });
 }
 
-async function checkPalette(select: Locator, palette: "light" | "dark") {
-  await expect(select).toHaveCSS("color-scheme", palette);
-  const [ink, paper] = await select.evaluate((element) => {
+async function checkPalette(toggle: Locator, palette: "light" | "dark") {
+  await expect(toggle).toHaveCSS("color-scheme", palette);
+  const [ink, paper] = await toggle.evaluate((element) => {
     const style = getComputedStyle(element);
     const canvas = document.createElement("canvas").getContext("2d")!;
     function luminance(color: string) {
@@ -48,83 +48,80 @@ async function checkPalette(select: Locator, palette: "light" | "dark") {
         0.2126 * linear(pixels[0]!) + 0.7152 * linear(pixels[1]!) + 0.0722 * linear(pixels[2]!)
       );
     }
-    return [luminance(style.color), luminance(style.backgroundColor)] as const;
+    // The hover background can be translucent. Composite it over the page before the icon.
+    canvas.fillStyle = getComputedStyle(document.body).backgroundColor;
+    canvas.fillRect(0, 0, 1, 1);
+    const background = luminance(style.backgroundColor);
+    return [luminance(style.color), background] as const;
   });
   expect(paper > ink).toBe(palette === "light");
   expect((Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05)).toBeGreaterThanOrEqual(4.5);
 }
 
 for (const initial of ["dark", "light"] as const) {
-  test(`system starts ${initial}, manual override persists and System resumes tracking`, async ({
+  test(`follows system ${initial} until the first click, then remembers the choice`, async ({
     page,
     browser,
   }) => {
     const opposite = initial === "dark" ? "light" : "dark";
     await page.emulateMedia({ colorScheme: initial });
     await page.goto("/ru");
-    const select = page.getByRole("combobox", { name: "Тема" });
-    await expect(select).toHaveValue("system");
-    await checkPalette(select, initial);
+    const toggle = page.getByRole("button", { name: /Включить .* тему/ });
+    await checkPalette(toggle, initial);
     await page.emulateMedia({ colorScheme: opposite });
-    await checkPalette(select, opposite);
-    await expect(select).toHaveValue("system");
-
-    await select.selectOption(opposite);
+    await checkPalette(toggle, opposite);
+    await toggle.click();
+    await checkPalette(toggle, initial);
     await page.emulateMedia({ colorScheme: initial });
-    await checkPalette(select, opposite);
+    await page.emulateMedia({ colorScheme: opposite });
+    await checkPalette(toggle, initial);
     await page.reload();
-    await expect(select).toHaveValue(opposite);
-    await checkPalette(select, opposite);
+    await checkPalette(toggle, initial);
 
-    const fresh = await browser.newPage({ colorScheme: initial });
+    const fresh = await browser.newPage({ colorScheme: opposite });
     try {
       await fresh.goto(page.url());
-      const independent = fresh.getByRole("combobox", { name: "Тема" });
-      await expect(independent).toHaveValue("system");
-      await checkPalette(independent, initial);
+      await checkPalette(fresh.getByRole("button", { name: /Включить .* тему/ }), opposite);
     } finally {
       await fresh.close();
     }
 
-    await select.selectOption("system");
-    await checkPalette(select, initial);
-    await page.reload();
-    await expect(select).toHaveValue("system");
-    await page.emulateMedia({ colorScheme: opposite });
-    await checkPalette(select, opposite);
+    await toggle.click();
+    await checkPalette(toggle, opposite);
   });
 }
 
 for (const width of [320, 360]) {
   test(`theme travels between locales and the signed-in header at ${width}px`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/ru");
-    const select = page.getByRole("combobox", { name: "Тема" });
-    await checkHeader(page, select);
+    const toggle = page.getByRole("button", { name: /Включить .* тему/ });
+    await checkHeader(page, toggle);
     const english = page.getByRole("link", { name: "English" });
     await english.press("Tab");
-    await expect(select).toBeFocused();
-    await expect(select).toHaveCSS("outline-width", "2px");
-    await select.press("End");
-    await expect(select).toHaveValue("dark");
+    await expect(toggle).toBeFocused();
+    await expect(toggle).not.toHaveCSS("box-shadow", "none");
+    await toggle.press("Enter");
+    await expect(toggle).toHaveAccessibleName("Включить светлую тему");
     await english.click();
-    const translated = page.getByRole("combobox", { name: "Theme" });
+    const translated = page.getByRole("button", { name: "Switch to light mode" });
     await checkHeader(page, translated);
-    await expect(translated).toHaveValue("dark");
+    await checkPalette(translated, "dark");
 
     await page.goto("/admin");
     await page.getByLabel("Пароль").fill(process.env.E2E_PASSWORD ?? "");
     await page.getByRole("button", { name: "Войти" }).click();
-    await checkHeader(page, select);
-    await expect(select).toHaveValue("dark");
-    await select.selectOption("light");
+    await checkHeader(page, toggle);
+    await expect(toggle).toHaveAccessibleName("Включить светлую тему");
+    await toggle.press("Space");
     await page.getByRole("link", { name: "Профиль" }).click();
     await expect(page).toHaveURL(/\/admin\/profile$/);
-    await expect(select).toHaveValue("light");
+    await expect(toggle).toHaveAccessibleName("Включить тёмную тему");
     await page.getByRole("button", { name: "Выйти" }).click();
     await expect(page).toHaveURL(/\/admin\/login/);
     await page.goto("/ru");
-    await expect(select).toHaveValue("light");
-    await checkPalette(select, "light");
+    await expect(toggle).toHaveAccessibleName("Включить тёмную тему");
+    await checkPalette(toggle, "light");
   });
 }

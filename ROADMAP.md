@@ -32,7 +32,7 @@
 | 10 | P1 | [Включить порог 70% для frontend](.scratch/test-coverage-gates/issues/02-frontend-coverage-gate.md) | 8 |
 | 11 | P1 | [Измерить и сократить время проверок PR](.scratch/test-pipeline-speed/issues/01-test-pipeline-speed.md) | 1, 4, 6, 9, 10 |
 | 11.1 | P1 | [Перенести Compose smoke на этап подготовки к публикации](.scratch/compose-smoke-policy/issues/01-compose-smoke-policy.md) | 11 |
-| 12 | P2 | [Добавить выбор системной, светлой и тёмной темы](.scratch/theme-switch/issues/01-theme-switch.md) | 1 |
+| 12 | P2 | [Переключать светлую и тёмную тему одной кнопкой](.scratch/theme-switch/issues/01-theme-switch.md) | 1 |
 | 13 | P2 | [Убрать продуктовый лимит длины URL](.scratch/unlimited-project-links/issues/01-unlimited-project-links.md) | 1, 2 |
 | 14 | P2 | [Выгружать контент в формат seed](.scratch/content-export/issues/01-content-export.md) | 3, 13 |
 | 15 | P2 | [Предупреждать о потере правок в админке](.scratch/admin-unsaved-changes/issues/01-admin-unsaved-changes.md) | 1 |

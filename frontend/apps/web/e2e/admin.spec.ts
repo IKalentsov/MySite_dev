@@ -225,7 +225,7 @@ test.describe("administration panel", () => {
     await headline.press("End");
     await headline.press("x");
     const draft = await headline.inputValue();
-      await page.getByRole("combobox", { name: "Тема" }).selectOption("dark");
+      await page.getByRole("button", { name: /Включить .* тему/ }).click();
       await expect(headline).toHaveValue(draft);
       expect(prompts).toEqual([]);
     await projects.click();

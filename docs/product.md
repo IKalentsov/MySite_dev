@@ -27,9 +27,9 @@ Today it runs locally only: a domain, hosting and deployment are not chosen.
 - The page implements the four mandatory states — loading, empty, error, success — and shows a
   partial result inline together with the missing part. It uses the design tokens and reflows at
   320 and 360 px. WCAG 2.2 AA is a requirement.
-- The public and admin headers offer System (default), Light and Dark. System follows changes
-  to the browser preference. A manual choice stays in effect until changed. The browser stores
-  the choice in localStorage for that origin, shared across languages and sign-in sessions.
+- The site follows the browser’s colour scheme until the first click on the theme button.
+  The sun switches to light and the moon switches to dark. Both headers share the choice
+  through localStorage for that origin across languages and sign-in sessions.
 - The site's text is written, not transcribed. The owner's own words are the source; the copy is
   edited to read well, and the English version is approved separately, never machine-translated.
 

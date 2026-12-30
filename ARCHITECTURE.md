@@ -185,8 +185,8 @@ apps/web/src/app → _pages → widgets → features → entities → shared
   `packages/ui` and `apps/web/src`. `apps/web/src/app/globals.css` only imports Tailwind and that
   file.
 - Both headers use `features/theme-switch`. The `next-themes` provider applies the palette before
-  first paint. The selector displays the stored mode after hydration, so System stays selected
-  when the browser switches between Light and Dark.
+  first paint. After hydration the button switches to the opposite of `resolvedTheme`, including
+  on the first click when the stored preference still follows the system.
 - `/` redirects permanently (308) to `/ru` without consulting `Accept-Language`; `/[lang]` is the
   only route, and `<html lang>` comes from that segment. The locale lives only in the URL: no cookie
   or storage holds it, and the switch is two plain links. The segment is validated in one place

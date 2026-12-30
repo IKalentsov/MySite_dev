@@ -11,11 +11,11 @@ afterEach(() => {
 });
 
 test.each([
-  ["ru", "Тема", "Системная", "Светлая", "Тёмная"],
-  ["en", "Theme", "System", "Light", "Dark"],
+  ["ru", "Включить светлую тему", "Включить тёмную тему"],
+  ["en", "Switch to light mode", "Switch to dark mode"],
 ] as const)(
-  "shows the chosen mode in %s even when System resolves to Dark",
-  async (lang, name, system, light, dark) => {
+  "toggles from the system palette and back with a single button in %s",
+  async (lang, light, dark) => {
     vi.stubGlobal("matchMedia", () => ({
       matches: true,
       addListener: vi.fn(),
@@ -28,11 +28,10 @@ test.each([
       </ThemeProvider>,
     );
 
-    const select = screen.getByRole("combobox", { name });
-    expect(select).toHaveDisplayValue(system);
-    for (const choice of [light, dark, system]) {
-      await user.selectOptions(select, choice);
-      expect(select).toHaveDisplayValue(choice);
-    }
+    const button = screen.getByRole("button", { name: light });
+    await user.click(button);
+    expect(button).toHaveAccessibleName(dark);
+    await user.click(button);
+    expect(button).toHaveAccessibleName(light);
   },
 );
