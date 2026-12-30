@@ -223,8 +223,8 @@ apps/web/src/app → _pages → widgets → features → entities → shared
   truth, while no layer below `pages` imports the API client.
 - The gates, from `frontend/`, are `pnpm lint`, `pnpm typecheck`, `pnpm build` and `pnpm test`
   (Vitest, then Playwright; the data-path E2E starts its own stack). Playwright alone is
-  `pnpm --filter @mysite/web test:e2e`. The exact commands, prerequisites, hook and CI are in
-  `WORKFLOW.md`.
+  `pnpm --filter @mysite/web test:e2e`. See [local commands](WORKFLOW.md#frontend)
+  and [CI triggers](#ci-triggers).
 
 ## Current shape of the code
 
@@ -392,6 +392,25 @@ The denominator includes unimported TypeScript and TSX in `apps/web/src` and `pa
 Source roots keep build outputs, tooling and Playwright outside the measurement. Test files,
 setup, mocks, fixtures, config files and declarations (including generated OpenAPI types)
 are excluded. Type-only modules and pure re-exports contribute zero executable lines.
+
+## CI triggers
+
+On PRs to `develop` and pushes to `develop` or `master`, [Backend](.github/workflows/backend.yml)
+and [Frontend](.github/workflows/frontend.yml) use path filters. Each checks changes to its
+own workflow. Non-Markdown files under `backend/` trigger both, including API changes with
+no schema diff. Non-Markdown files under `frontend/` trigger Frontend. This includes each
+directory's Dockerfile. Changes limited to root Compose files or Markdown trigger neither.
+
+Every PR to `master` runs [Publication](.github/workflows/publication.yml) regardless of paths.
+It calls Backend, Frontend and [Compose smoke](.github/workflows/compose.yml) in parallel.
+Compose builds the API and web images on a fresh runner and checks that edits and the owner
+session survive container recreation. Only three successful results pass `Publication checks`.
+Require this check in GitHub branch protection for `master` only. Publication does not deploy.
+
+For packaging changes, run `node frontend/apps/web/e2e/compose.mjs` from the repository root
+with the [local prerequisites](WORKFLOW.md#local-compose-stack). Once the workflow is on
+the default branch (`master`), use **Actions → Compose smoke → Run workflow** and select a
+branch to check packaging independently. Manual runs bypass path filters.
 
 ## Known deviations from the harness rules
 

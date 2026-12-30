@@ -1,9 +1,11 @@
 name: Frontend
 
 on:
+  workflow_call:
   workflow_dispatch:
   # API behaviour, migrations and seed data can change without an OpenAPI diff.
   pull_request:
+    branches-ignore: [master]
     paths:
       - "frontend/**"
       - "!frontend/**/*.md"
