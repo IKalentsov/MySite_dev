@@ -5,6 +5,7 @@ import { config } from "@mysite/eslint-config";
 export default defineConfig([
   globalIgnores([
     "**/.next/**",
+    "apps/web/coverage/**",
     "**/node_modules/**",
     "**/next-env.d.ts",
     "pnpm-lock.yaml",

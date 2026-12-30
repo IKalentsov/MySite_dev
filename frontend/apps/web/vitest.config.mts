@@ -14,6 +14,17 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
+    coverage: {
+      provider: "v8",
+      allowExternal: true,
+      include: ["src/**/*.{ts,tsx}", "../../packages/*/src/**/*.{ts,tsx}"],
+      exclude: [
+        "**/*.d.ts",
+        "**/*.{test,spec,config,setup}.{ts,tsx}",
+        "**/{__tests__,testing,__mocks__,fixtures,mocks}/**",
+      ],
+      reporter: ["html", "json-summary", "text-summary"],
+    },
     setupFiles: ["./src/_pages/home/api/testing/vitest.setup.ts"],
     exclude: ["**/node_modules/**", "**/e2e/**"],
   },

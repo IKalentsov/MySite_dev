@@ -78,8 +78,15 @@ jobs:
       - name: Install Playwright browsers
         run: pnpm --filter @mysite/web exec playwright install --with-deps chromium
 
-      - name: Test
-        run: pnpm --filter @mysite/web test
+      - name: Test and measure line coverage
+        run: pnpm test:coverage
+
+      - name: Publish frontend coverage
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: frontend-coverage
+          path: frontend/apps/web/coverage/
+          if-no-files-found: error
 
       - name: Build the API and install EF tools
         working-directory: backend
