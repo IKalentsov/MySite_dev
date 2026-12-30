@@ -70,7 +70,7 @@ failure).
 | `profile.translations.<locale>.headline` | yes | non-empty, at most 200 characters |
 | `profile.translations.<locale>.about` | yes | non-empty |
 | `projects` | no | the list of projects. A missing or empty list is accepted: the profile is still seeded and no project is touched |
-| `projects[].link` | yes | the project's identity — an absolute URL with the `http` or `https` scheme, linking to the repository or the demo; unique within the file, at most 500 characters |
+| `projects[].link` | yes | the project's identity for seed imports. Use a unique absolute HTTP or HTTPS URL for the repository or demo. The application sets no length limit. URL parser and transport limits still apply. |
 | `projects[].year` | yes | the year the list is ordered by: newest first |
 | `projects[].sortOrder` | yes | the position inside a year: projects of one year are shown in ascending order, so the smaller value comes first |
 | `projects[].isPublished` | yes | `false` keeps the project out of the public list |

@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MySite.Application.Admin;
+using MySite.Contracts.Admin;
 using MySite.Domain.Identity;
 using Xunit;
 
@@ -397,6 +398,41 @@ public sealed class AdminHttpTests : IAsyncLifetime
         var publicProfileEn = await _client!.GetFromJsonAsync<JsonElement>("/api/v1/profile?locale=en", ct);
         Assert.Equal("ru", publicProfileEn.GetProperty("locale").GetString());
         Assert.Equal("Только русский", publicProfileEn.GetProperty("headline").GetString());
+    }
+
+    [Fact]
+    public async Task ConcurrentCreatesAndEditsRespectLongLinkUniqueness()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await SetPasswordAsync(Password);
+        var token = await SignInAsync();
+        const string Path = "/api/v1/admin/projects";
+        var link = "https://example.com/" + System.Security.Cryptography.RandomNumberGenerator.GetHexString(8192);
+        var translations = new Dictionary<string, AdminProjectTranslation?>(StringComparer.Ordinal)
+        {
+            ["ru"] = new("Проект", "Описание")
+        };
+        var create = new CreateAdminProjectRequest(link, 2026, 1, SingleStack, translations);
+        var results = await Task.WhenAll(
+            SendAsync(HttpMethod.Post, Path, token, create),
+            SendAsync(HttpMethod.Post, Path, token, create));
+        using var created = Assert.Single(results, response => response.StatusCode == HttpStatusCode.Created);
+        using var conflict = Assert.Single(results, response => response.StatusCode == HttpStatusCode.Conflict);
+        await AssertValidationAsync(conflict, "link", ct);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("id").GetGuid();
+
+        var other = await CreateProjectAsync(token, link + "b", "Второй");
+        var update = new SaveAdminProjectRequest(link + "c", 2026, 1, true, SingleStack, translations);
+        using var saved = await SendAsync(HttpMethod.Put, $"{Path}/{id}", token, update);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.Equal(id, (await saved.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("id").GetGuid());
+        var page = await _client!.GetFromJsonAsync<JsonElement>("/api/v1/projects?locale=ru", ct);
+        Assert.Equal(update.Link, Assert.Single(page.GetProperty("items").EnumerateArray()).GetProperty("link").GetString());
+
+        using var duplicate = await SendAsync(HttpMethod.Put, $"{Path}/{other}", token, update);
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        await AssertValidationAsync(duplicate, "link", ct);
+        Assert.NotEqual(id, await CreateProjectAsync(token, link, "Третий"));
     }
 
     [Fact]

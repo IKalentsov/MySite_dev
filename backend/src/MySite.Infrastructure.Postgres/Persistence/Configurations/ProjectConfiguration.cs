@@ -6,17 +6,21 @@ namespace MySite.Infrastructure.Postgres.Persistence.Configurations;
 
 public class ProjectConfiguration : IEntityTypeConfiguration<Project>
 {
+    internal const string LinkIndex = "ix_projects_link_digest";
+
     public void Configure(EntityTypeBuilder<Project> builder)
     {
         builder.ToTable("projects");
         builder.HasKey(project => project.Id);
 
-        builder.Property(project => project.Link).HasMaxLength(500).IsRequired();
+        builder.Property(project => project.Link).IsRequired();
 
-        // A link identifies a project to its visitors and is unique among stored projects. The
-        // administration panel edits by the stable id, so changing the link keeps the same project
-        // while a second project cannot take a link that is already stored.
-        builder.HasIndex(project => project.Link).IsUnique().HasDatabaseName("ix_projects_link");
+        // A full URL can exceed the B-tree key limit. Escape literal backslashes before the
+        // bytea cast so PostgreSQL hashes the original bytes, including any escape-like text.
+        builder.Property<byte[]>("LinkDigest")
+            .HasComputedColumnSql("""sha256(replace(link, E'\\', E'\\\\')::bytea)""", stored: true)
+            .IsRequired();
+        builder.HasIndex("LinkDigest").IsUnique().HasDatabaseName(LinkIndex);
         builder.Property(project => project.Year).IsRequired();
         builder.Property(project => project.SortOrder).IsRequired();
         builder.Property(project => project.IsPublished).IsRequired();

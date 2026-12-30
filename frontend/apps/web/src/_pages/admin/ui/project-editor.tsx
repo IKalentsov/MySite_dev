@@ -12,6 +12,7 @@ import { toProjectValues } from "../model/mapping";
 import { projectFormSchema, type AdminProjectValues } from "../model/schemas";
 import type { ActionResult, FieldErrors } from "../model/types";
 import { FieldError, inputClassName, labelClassName } from "./field-error";
+import { CancelEditing } from "./unsaved-changes";
 
 export function ProjectEditor({
   mode,
@@ -34,7 +35,7 @@ export function ProjectEditor({
     clearErrors,
     reset,
     control,
-    formState: { errors, isSubmitting },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<AdminProjectValues>({
     resolver: zodResolver(projectFormSchema),
     defaultValues: initialValues,
@@ -67,13 +68,13 @@ export function ProjectEditor({
     const result = await saveAction(values);
 
     if (result.ok) {
+      reset(toProjectValues(result.value));
       if (mode === "create") {
         router.push(`/admin/projects/${result.value.id}?created=1`);
         router.refresh();
         return;
       }
 
-      reset(toProjectValues(result.value));
       setSaved(true);
       router.refresh();
       return;
@@ -335,7 +336,7 @@ export function ProjectEditor({
                 disabled={isSubmitting}
                 onClick={() => {
                   clearErrors("en");
-                  setValue("en", { title: "", summary: "" });
+                  setValue("en", { title: "", summary: "" }, { shouldDirty: true });
                   setSaved(false);
                 }}
               >
@@ -382,7 +383,7 @@ export function ProjectEditor({
                 disabled={isSubmitting}
                 onClick={() => {
                   clearErrors("en");
-                  setValue("en", null);
+                  setValue("en", null, { shouldDirty: true });
                   setSaved(false);
                 }}
               >
@@ -393,10 +394,11 @@ export function ProjectEditor({
         )}
       </section>
 
-      <div>
+      <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
           {isSubmitting ? "Сохранение…" : mode === "create" ? "Создать проект" : "Сохранить изменения"}
         </Button>
+        <CancelEditing isDirty={isDirty} disabled={isSubmitting} />
       </div>
     </form>
   );

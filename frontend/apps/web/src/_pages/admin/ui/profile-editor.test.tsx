@@ -26,7 +26,28 @@ function initial(overrides: Partial<AdminProfileValues> = {}): AdminProfileValue
   };
 }
 
+function warnsBeforeUnload() {
+  return !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+}
+
 describe("ProfileEditor", () => {
+  it("only warns while an edit differs from the stored profile", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(
+      <ProfileEditor initialProfile={initial()} isNew={false} saveAction={vi.fn()} />,
+    );
+
+    expect(warnsBeforeUnload()).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Добавить английский перевод" }));
+    expect(warnsBeforeUnload()).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Убрать английский перевод" }));
+    expect(warnsBeforeUnload()).toBe(false);
+    await user.type(screen.getByLabelText("Заголовок на русском"), "!");
+    expect(warnsBeforeUnload()).toBe(true);
+    unmount();
+    expect(warnsBeforeUnload()).toBe(false);
+  });
+
   it("shows Russian and English separately and makes a missing English translation explicit", () => {
     render(
       <ProfileEditor
@@ -65,6 +86,11 @@ describe("ProfileEditor", () => {
     });
     expect(await screen.findByRole("status")).toHaveTextContent("Профиль сохранён.");
     expect(screen.getByLabelText("Заголовок на английском")).toHaveValue("Hello");
+    expect(warnsBeforeUnload()).toBe(false);
+    await user.type(screen.getByLabelText("Заголовок на английском"), "!");
+    expect(warnsBeforeUnload()).toBe(true);
+    await user.keyboard("{Backspace}");
+    expect(warnsBeforeUnload()).toBe(false);
   });
 
   it("removes the English translation as a whole and saves only Russian", async () => {
@@ -157,6 +183,7 @@ describe("ProfileEditor", () => {
     render(<ProfileEditor initialProfile={initial()} isNew={false} saveAction={action} />);
 
     const submit = screen.getByRole("button", { name: "Сохранить профиль" });
+    await user.type(screen.getByLabelText("Заголовок на русском"), "!");
     await user.click(submit);
 
     expect(submit).toBeDisabled();
@@ -167,6 +194,7 @@ describe("ProfileEditor", () => {
     resolveAction?.({ ok: false, fieldErrors: {}, formError: "Сервер недоступен." });
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Сервер недоступен.");
+    expect(warnsBeforeUnload()).toBe(true);
     expect(screen.getByRole("button", { name: "Сохранить профиль" })).toBeEnabled();
   });
 });

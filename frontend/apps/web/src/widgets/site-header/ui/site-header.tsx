@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Locale } from "@/shared/config/locales";
 import { getHomeText } from "@/shared/i18n/home-text";
 import { LocaleSwitch } from "@/features/locale-switch";
+import { ThemeSwitch } from "@/features/theme-switch";
 
 export type SiteHeaderProps = {
   lang: Locale;
@@ -21,7 +22,10 @@ export function SiteHeader({ lang }: SiteHeaderProps) {
           {texts.pageTitle}
         </Link>
       </h1>
-      <LocaleSwitch lang={lang} />
+      <div className="flex flex-wrap items-center gap-4">
+        <LocaleSwitch lang={lang} />
+        <ThemeSwitch lang={lang} />
+      </div>
     </header>
   );
 }

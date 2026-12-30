@@ -55,6 +55,37 @@ public sealed class SeedContentTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task LongLinksRemainDistinctOnRepeatAndDuplicatesAreRejected()
+    {
+        var link = "https://example.com/" + System.Security.Cryptography.RandomNumberGenerator.GetHexString(8192);
+        var json = SeedFiles.TwoProjects()
+            .Replace(SeedFiles.FirstLink, link, StringComparison.Ordinal)
+            .Replace(SeedFiles.SecondLink, link + "b", StringComparison.Ordinal);
+
+        Assert.Equal(2, (await SeedAsync(json)).Outcome!.ProjectsCreated);
+        var first = await ReadProjectAsync(link);
+        Assert.Equal(2, (await SeedAsync(json)).Outcome!.ProjectsUnchanged);
+        Assert.Equal(first.Id, (await ReadProjectAsync(link)).Id);
+        Assert.Equal(link, first.Link);
+        Assert.Equal(link + "b", (await ReadProjectAsync(link + "b")).Link);
+
+        var duplicate = await SeedAsync(json.Replace(link + "b", link, StringComparison.Ordinal));
+        Assert.Equal(SeedContentStatus.Invalid, duplicate.Status);
+        Assert.Contains($"Duplicate project link '{link}'.", duplicate.Errors, StringComparer.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("https://EXAMPLE.com/one")]
+    [InlineData("https://example.com/one/")]
+    public async Task SeedKeepsDistinctLinkSpellings(string other)
+    {
+        var json = SeedFiles.TwoProjects().Replace(SeedFiles.SecondLink, other, StringComparison.Ordinal);
+        Assert.Equal(2, (await SeedAsync(json)).Outcome!.ProjectsCreated);
+        Assert.Equal(2, (await SeedAsync(json)).Outcome!.ProjectsUnchanged);
+        Assert.NotEqual((await ReadProjectAsync(SeedFiles.FirstLink)).Id, (await ReadProjectAsync(other)).Id);
+    }
+
+    [Fact]
     public async Task SecondRunChangesNothing()
     {
         var json = SeedFiles.TwoProjects();

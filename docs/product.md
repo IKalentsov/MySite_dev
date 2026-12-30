@@ -25,9 +25,11 @@ Today it runs locally only: a domain, hosting and deployment are not chosen.
   deletion, in Russian and optionally in English. The versioned content file and the seed command
   remain for initial fill, fixtures and an explicit reset (ADR-0007, ADR-0008).
 - The page implements the four mandatory states — loading, empty, error, success — and shows a
-  partial result inline together with the missing part. It follows the design tokens, follows the
-  system light/dark preference and reflows at 320 and 360 px; WCAG 2.2 AA is a requirement, not a
-  later polish.
+  partial result inline together with the missing part. It uses the design tokens and reflows at
+  320 and 360 px. WCAG 2.2 AA is a requirement.
+- The site follows the browser’s colour scheme until the first click on the theme button.
+  The sun switches to light and the moon switches to dark. Both headers share the choice
+  through localStorage for that origin across languages and sign-in sessions.
 - The site's text is written, not transcribed. The owner's own words are the source; the copy is
   edited to read well, and the English version is approved separately, never machine-translated.
 
@@ -44,6 +46,12 @@ Today it runs locally only: a domain, hosting and deployment are not chosen.
   ordering, field errors, saving/saved/failed statuses, confirmation before deletion, and no-store
   responses. The token lives in an HttpOnly SameSite=Lax cookie scoped to `/admin` and is never
   available to page JavaScript; the browser reaches the API through Next.js Server Components and Server Actions.
+- Profile and project editors ask before discarding changes via the admin links, sign-out or
+  «Отменить редактирование». Cancelling the prompt keeps the draft. The last successful save
+  sets the comparison point, including translations and stack order. There is no autosave.
+  Reloading or closing a tab uses the browser's own `beforeunload` prompt, which requires user
+  interaction and may be skipped on mobile. Back and Forward within the same document can bypass
+  both the link check and `beforeunload`.
 - The frontend renders the public page from the generated API client: header, «about me», project
   list, contacts, locale switch, loading skeleton and error boundary. Unit/component tests and
   Playwright cover the states and the data path, and CI runs the data path against PostgreSQL and

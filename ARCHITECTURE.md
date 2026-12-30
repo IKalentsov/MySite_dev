@@ -134,7 +134,7 @@ The first write surface is the owner-only admin panel ([ADR-0008](docs/adr/0008-
   `AdminUnitOfWork`). The use case begins and commits the transaction (or disposes it to roll
   back); repositories never manage transactions. Each content write goes through the domain's
   `ReplaceTexts`, `ReplaceStack`, `Update` and `ChangeLink`; the unique index
-  `ix_projects_link` is the final arbiter of a link conflict, and an uncommitted transaction
+  `ix_projects_link_digest` is the final arbiter of a link conflict, and an uncommitted transaction
   leaves nothing partially changed. Admin reads project only the contract's columns inside the EF
   query (translations and ordered stack included); they do not load whole aggregates. The single
   profile is serialised by an advisory lock inside the use-case transaction and guarded by the
@@ -184,6 +184,9 @@ apps/web/src/app → _pages → widgets → features → entities → shared
   Tailwind 4 `@theme`/`:root`/`.dark`, with `@custom-variant dark` and `@source` covering both
   `packages/ui` and `apps/web/src`. `apps/web/src/app/globals.css` only imports Tailwind and that
   file.
+- Both headers use `features/theme-switch`. The `next-themes` provider applies the palette before
+  first paint. After hydration the button switches to the opposite of `resolvedTheme`, including
+  on the first click when the stored preference still follows the system.
 - `/` redirects permanently (308) to `/ru` without consulting `Accept-Language`; `/[lang]` is the
   only route, and `<html lang>` comes from that segment. The locale lives only in the URL: no cookie
   or storage holds it, and the switch is two plain links. The segment is validated in one place
@@ -299,7 +302,7 @@ in a translation table while everything language-independent stays in the main t
 |---|---|
 | `owner_profiles` | The single profile, with its creation and update timestamps |
 | `owner_profile_translations` | One row per locale: `headline`, `about`. Unique on `(owner_profile_id, locale)` |
-| `projects` | One row per project: `link`, `year`, `sort_order`, `is_published`, timestamps |
+| `projects` | One row per project: `link`, generated `link_digest`, `year`, `sort_order`, `is_published`, timestamps |
 | `project_translations` | One row per locale: `title`, `summary`. Unique on `(project_id, locale)` |
 | `project_stack_items` | A project's technologies, one row each, ordered by `position` |
 | `owner_accounts` | The single owner account: Base64 PBKDF2 hash, salt, iteration count, timestamps |
@@ -329,6 +332,17 @@ index `ix_projects_link`, `AdminProjectListOrderIndex` for the admin list order 
 sort order, identifier) without the publication filter, and
 `AdminSessionUpdatedAtAndProfileSingleton`, which adds `admin_sessions.updated_at_utc` and the
 singleton key with its unique index `ux_owner_profiles_singleton`.
+
+`UnlimitedProjectLinks` widens `projects.link` to `text`. PostgreSQL computes the SHA-256 digest
+of the full stored URL on migration and on every change. The unique index on the 32-byte
+`link_digest` avoids the B-tree key size limit. Host casing and a trailing slash remain
+significant. The digest stays internal to PostgreSQL and the EF mapping.
+
+EF Core 11 prefixes generated migration class names with an underscore and timestamp. The
+`.g.cs` suffix marks the generated migration for Sonar. EF uses the compiled assembly to apply
+it, but looks for the original filename on removal. To remove an **unapplied** migration,
+build first, rename its `.g.cs` file back to `.cs`, then run `dotnet ef migrations remove
+--no-build -p src/MySite.Infrastructure.Postgres -s src/MySite.Web` from `backend/`.
 
 ## Testing
 
@@ -437,8 +451,6 @@ No open findings.
 - The owner's name in the profile contract. `OwnerProfileResponse` carries only `locale`, `headline`
   and `about`, and the page's `h1` is the site name MySite. Showing the name is a contract and schema
   change.
-- A theme switch. The theme follows the system preference through `next-themes`; a manual toggle is
-  not designed.
 - The visual design. The page follows the design system's tokens with minimal typography and layout;
   the owner's references, and with them the real visual language, arrive as a separate step.
 - Contact data. The contact block is two placeholder links in `shared/config/contact-links.ts`, because

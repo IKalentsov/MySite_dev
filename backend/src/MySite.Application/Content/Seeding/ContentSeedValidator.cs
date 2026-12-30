@@ -104,13 +104,6 @@ internal static class ContentSeedValidator
 
             var link = project.Link;
 
-            if (link.Length > ContentRules.MaxLinkLength)
-            {
-                errors.Add(
-                    $"The link of project {index.ToString(CultureInfo.InvariantCulture)} exceeds the maximum length of {ContentRules.MaxLinkLength.ToString(CultureInfo.InvariantCulture)} characters.");
-                continue;
-            }
-
             if (!ContentRules.IsHttpLink(link))
             {
                 errors.Add(ContentRules.HttpLinkMessage(link));

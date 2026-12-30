@@ -249,14 +249,15 @@ alone. Run E2E through the package script so that `apps/web/e2e/run.mjs` owns th
 It prints the run ID, Docker ID and loopback addresses. Each run starts PostgreSQL 18.6 on a
 dynamic port, applies migrations to two fresh databases and imports the versioned site content.
 Only the public database receives the 19 extra pagination projects. Only the admin database gets
-an owner with a random password. The four admin scenarios run one at a time. Both suites start
+an owner with a random password. The admin scenarios run one at a time. Both suites start
 their own API and Next processes with separate copies of the production build.
 
 | Spec | What it checks |
 |---|---|
 | `e2e/home.spec.ts` | Redirect from `/` to `/ru` and the document language |
 | `e2e/page.spec.ts` | Profile, publication visibility, translation fallback, locale switch, cursor pagination, reflow at 320 and 360 px and system theme |
-| `e2e/admin.spec.ts` | Sign-in, project publication, profile edits, isolation from the public database and sign-out |
+| `e2e/admin.spec.ts` | Sign-in, project publication with a long URL, profile edits, unsaved changes, database isolation and sign-out |
+| `e2e/theme-admin.spec.ts` | System and manual themes, persistence across locales and admin on one origin, keyboard, contrast and narrow screens |
 
 The screen's four states are component-level facts and live in Vitest: `_pages/home/ui/home-page-view.test.tsx`
 covers empty, success and both partial results, `src/__tests__/loading.test.tsx` the loading skeleton and

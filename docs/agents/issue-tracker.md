@@ -8,6 +8,7 @@ Issues and specs for this repo live as markdown files in `.scratch/`.
 - A spec, when one exists, is `.scratch/<effort>/spec.md`; a wayfinder effort keeps `map.md` instead
 - Implementation issues are one file per ticket at `.scratch/<effort>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file
 - Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
+- When planning, mark each ticket as parallel (name compatible tickets) or sequential (name predecessors and why). Check shared files, contracts, migrations and test environments. Record this in [ROADMAP.md](../../ROADMAP.md) and link the ticket to its row, or write it in the ticket if there is no roadmap. Recheck both sides when the plan changes. Keep readiness separate from execution order.
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
 
 ## This repo

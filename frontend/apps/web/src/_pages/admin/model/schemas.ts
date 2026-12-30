@@ -3,7 +3,6 @@ import { z } from "zod";
 const MAX_HEADLINE = 200;
 const MAX_TITLE = 200;
 const MAX_SUMMARY = 500;
-const MAX_LINK = 500;
 const MAX_STACK_ITEM = 100;
 
 function isHttpUrl(value: string): boolean {
@@ -62,14 +61,6 @@ const linkSchema = z.string().superRefine((value, context) => {
 
   if (trimmed.length === 0) {
     context.addIssue({ code: "custom", message: "Укажите ссылку на проект." });
-    return;
-  }
-
-  if (trimmed.length > MAX_LINK) {
-    context.addIssue({
-      code: "custom",
-      message: `Ссылка не должна быть длиннее ${String(MAX_LINK)} символов.`,
-    });
     return;
   }
 

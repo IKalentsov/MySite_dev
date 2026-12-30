@@ -20,7 +20,7 @@ export function toFieldErrors(error: z.ZodError): FieldErrors {
 }
 
 const knownMessages: Record<string, string> = {
-  link: "Ссылка обязательна, должна начинаться с http:// или https:// и быть не длиннее 500 символов.",
+  link: "Укажите абсолютную ссылку на проект с http:// или https://.",
   "translations.ru": "Русский перевод обязателен.",
   "translations.en": "Английский перевод заполните целиком или уберите его.",
   "translations.ru.headline": `Укажите заголовок на русском (не длиннее ${String(MAX_HEADLINE)} символов).`,

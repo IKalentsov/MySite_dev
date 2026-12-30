@@ -130,7 +130,8 @@ public sealed class AdminContentValidationTests
     [InlineData("summary", 500, true)]
     [InlineData("summary", 501, false)]
     [InlineData("link", 500, true)]
-    [InlineData("link", 501, false)]
+    [InlineData("link", 501, true)]
+    [InlineData("link", 8192, true)]
     [InlineData("stack", 100, true)]
     [InlineData("stack", 101, false)]
     public async Task ContentLimitsMatchSeedAtTheBoundary(string field, int length, bool accepted)
@@ -171,6 +172,8 @@ public sealed class AdminContentValidationTests
     }
 
     [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
     [InlineData("ftp://example.com/one")]
     [InlineData("javascript:alert(1)")]
     [InlineData("mailto:owner@example.com")]

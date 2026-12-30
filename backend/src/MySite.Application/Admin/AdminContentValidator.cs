@@ -83,10 +83,6 @@ internal static class AdminContentValidator
         {
             Add(errors, "link", "The project link is empty.");
         }
-        else if (link.Length > ContentRules.MaxLinkLength)
-        {
-            Add(errors, "link", ContentRules.MaxLengthMessage("project link", ContentRules.MaxLinkLength));
-        }
         else if (!ContentRules.IsHttpLink(link))
         {
             Add(errors, "link", ContentRules.HttpLinkMessage(link));

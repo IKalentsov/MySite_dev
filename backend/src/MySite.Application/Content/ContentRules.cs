@@ -13,7 +13,6 @@ public static class ContentRules
     public const int MaxHeadlineLength = 200;
     public const int MaxTitleLength = 200;
     public const int MaxSummaryLength = 500;
-    public const int MaxLinkLength = 500;
     public const int MaxStackItemLength = 100;
 
     /// <summary>Returns the error message for a required text, or null when the value is valid.</summary>

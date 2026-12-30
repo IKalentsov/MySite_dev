@@ -156,8 +156,9 @@ test("a conflicting project link is reported on the link field", async () => {
   expect(revalidate).not.toHaveBeenCalled();
 });
 
-test("server validation maps translation and stack errors to the editor fields", async () => {
+test("server validation maps link, translation and stack errors to the editor fields", async () => {
   const errors = {
+    link: ["Invalid URI"],
     "translations.en.summary": ["Required"],
     "stack[0]": ["Too long"],
     year: ["Уточните год"],
@@ -167,6 +168,7 @@ test("server validation maps translation and stack errors to the editor fields",
   await expect(updateProjectAction("demo", project)).resolves.toMatchObject({
     ok: false,
     fieldErrors: {
+      link: ["Укажите абсолютную ссылку на проект с http:// или https://."],
       "en.summary": ["Заполните описание на английском целиком или уберите английский перевод."],
       "stack.0": ["Название технологии обязательно и не длиннее 100 символов."],
       year: ["Уточните год"],
