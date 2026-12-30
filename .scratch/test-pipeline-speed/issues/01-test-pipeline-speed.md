@@ -1,7 +1,7 @@
 # 01 — Ускорить ожидание тестового пайплайна, не ослабив проверки
 
 Type: task
-Status: ready-for-agent
+Status: claimed
 Priority: P1
 
 Порядок и зависимости — [ROADMAP, № 11](../../../ROADMAP.md).

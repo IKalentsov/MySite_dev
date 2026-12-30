@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
 dotnet tool restore
+# All three --no-build runs consume this run's Debug build.
 dotnet build MySite.slnx -m:1 -c Debug
 dotnet test tests/MySite.ArchitectureTests --no-build -c Debug
 
