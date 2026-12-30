@@ -1,0 +1,32 @@
+name: Publication
+
+on:
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publication-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    uses: ./.github/workflows/backend.yml
+  frontend:
+    uses: ./.github/workflows/frontend.yml
+  compose:
+    uses: ./.github/workflows/compose.yml
+
+  # A single required check for master, including when a dependency fails or is skipped.
+  publication:
+    name: Publication checks
+    needs: [backend, frontend, compose]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          test "${{ needs.backend.result }}" = success
+          test "${{ needs.frontend.result }}" = success
+          test "${{ needs.compose.result }}" = success

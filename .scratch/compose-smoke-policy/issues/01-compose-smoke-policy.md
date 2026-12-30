@@ -1,7 +1,7 @@
 # 01 — Перенести Compose smoke на этап подготовки к публикации
 
 Type: task
-Status: ready-for-agent
+Status: claimed
 Priority: P1
 Blocked by: [№ 11 — измерить и сократить время проверок PR](../../test-pipeline-speed/issues/01-test-pipeline-speed.md)
 
