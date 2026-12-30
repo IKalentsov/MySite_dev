@@ -375,6 +375,11 @@ See [the E2E prerequisites](WORKFLOW.md#end-to-end-tests). The asynchronous Serv
 data path is an end-to-end test. The frontend gates are the generated-client diff, lint, typecheck,
 build, `test:coverage` and `test:e2e`.
 
+After checking the generated client, the Frontend job runs lint, typecheck and build in
+sequence while it installs Chromium and builds the backend with EF tooling in parallel.
+Type generation and the Next.js build both write to `.next`. The job checks both background
+exit codes before coverage and E2E. Only the pnpm store is restored from cache.
+
 Run `pnpm test:coverage` from `frontend/` to run the same Vitest suite with V8 as CI.
 Open `apps/web/coverage/index.html` for line details or read `coverage-summary.json` beside it.
 The Frontend workflow publishes both in the `frontend-coverage` artifact and shows covered
